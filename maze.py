@@ -15,3 +15,30 @@ DIRS: dict[str, tuple[int, int, int, int]] = {
     "S": (0, 1, SOUTH, NORTH),
     "W": (-1, 0, WEST, EAST),
 }
+
+@dataclass
+class Maze:
+
+    width: int
+    height: int
+    cells: list[list[int]]
+    entry: Coord
+    exit: Coord
+    pattern_cells: set[Coord] = field(default_factory=set)
+    seed: int | None = None
+
+    def in_bounds(self, coord: Coord) -> bool:
+        x, y = coord
+        return 0 <= x < self.width and 0 <= y < self.height
+
+    def neighbor(self, coord: Coord, direction: str) -> Coord:
+        dx, dy, _, _ = DIRS[direction]
+        return (coord[0] + dx, coord[1] + dy)
+
+    def neighbors(self, coord: Coord) -> list[tuple[str, Coord]]:
+        result: list[tuple[str, Coord]] = []
+        for direction in DIRS:
+            other = self.neighbor(coord, direction)
+            if self.in_bounds(other):
+                result.append((direction, other))
+        return result
