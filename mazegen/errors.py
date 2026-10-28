@@ -10,7 +10,7 @@ class DataValidationError(Exception):
     def __init__(self, errors: list[str]):
         self.errors = errors
 
-        formatted_message = "\n".join(
+        formatted_message = "Config error:\n" + "\n".join(
             f"{i}. {error}" for i, error in enumerate(errors, start=1)
         )
         super().__init__(formatted_message)

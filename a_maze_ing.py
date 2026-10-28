@@ -1,7 +1,7 @@
 
 import sys
 
-from mazegen.generator import Maze, DataValidationError
+from mazegen.maze import Maze, DataValidationError
 
 
 def parse_config(configfile_path: str) -> dict[str, str]:
@@ -82,8 +82,7 @@ def main() -> None:
         print(e)
         sys.exit(1)
     except DataValidationError as e:
-        for i, error in enumerate(e.errors, start=1):
-            print(f"{i}. {error}")
+        print(e)
         sys.exit(1)
 
 
