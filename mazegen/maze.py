@@ -75,7 +75,7 @@ class Maze(BaseModel):
     """
     width: int
     height: int
-    cells: list[list[int]]
+    cells: list[list[int]] = Field(default_factory=list)
     entry: Coord
     exit: Coord
     pattern_cells: set[Coord] = Field(default_factory=set)
@@ -101,6 +101,13 @@ class Maze(BaseModel):
 
         if self.entry == self.exit:
             errors.append("Entry and exit coordinates cannot be the same.")
+
+        self.cells = [[ALL_WALLS for _ in range(self.width)] for _ in range(self.height)]
+
+        for y, row in enumerate(self.cells):
+            for x, cell in enumerate(row):
+                if cell < 0 or cell > ALL_WALLS:
+                    errors.append(f"Cell ({x}, {y}) has an invalid wall mask: {cell}.")
 
         if not self.output_file.endswith(".txt"):
             errors.append("Output file must have a valid extension .txt.")
