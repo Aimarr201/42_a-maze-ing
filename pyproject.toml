@@ -11,10 +11,12 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE.md" }
 authors = [
-    { name = "luciamar", email = "luciamar@student.42urduliz.com" }
+    { name = "luciamar", email = "luciamar@student.42urduliz.com" },
     { name = "amendibi", email = "amendibi@student.42urduliz.com" }
 ]
-dependencies = []
+dependencies = [
+    "pydantic>=2.0",
+]
 
 [dependency-groups]
 dev = [
