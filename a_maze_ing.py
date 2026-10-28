@@ -36,14 +36,36 @@ def parse_config(configfile_path: str) -> dict[str, str]:
 
 
 def build_maze(config: dict[str, str]) -> Maze:
-    """Convierte el dict de strings del config en una instancia de Maze."""
+    """Convierte el dict de strings del config en una instancia de Maze.
+
+    Como se inicializa desde `main`, todos los campos necesarios deben venir
+    definidos en el archivo de configuración; si faltan, se reportan como errores
+    de validación con mensajes claros.
+    """
+    required_fields = {
+        "WIDTH": "Width",
+        "HEIGHT": "Height",
+        "ENTRY": "Entry",
+        "EXIT": "Exit",
+        "PERFECT": "Perfect",
+        "OUTPUT_FILE": "Output file",
+    }
+    missing = []
+    for key, label in required_fields.items():
+        value = config.get(key)
+        if value is None or str(value).strip() == "":
+            missing.append(f"{label} is required and must be specified.")
+
+    if missing:
+        raise DataValidationError(missing)
+
     return Maze(
         width=int(config["WIDTH"]),
         height=int(config["HEIGHT"]),
         entry=tuple(int(x) for x in config["ENTRY"].split(",")),
         exit=tuple(int(x) for x in config["EXIT"].split(",")),
-        output_file=config.get("OUTPUT_FILE", "maze.txt"),
-        perfect=config.get("PERFECT", "True").lower() in ("true", "1", "yes"),
+        output_file=config["OUTPUT_FILE"],
+        perfect=config["PERFECT"].lower() in ("true", "1", "yes"),
     )
 
 
