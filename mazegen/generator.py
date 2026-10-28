@@ -26,7 +26,7 @@ class Maze(BaseModel):
     output_file: str = Field(default="maze.txt")
 
     @model_validator(mode="after")
-    def validate_config(self) -> None:
+    def validate_config(self) -> "Maze":
         errors: list[str] = []
 
         if self.width < 5 or self.width > 50:
@@ -54,4 +54,4 @@ class Maze(BaseModel):
         if errors:
             raise DataValidationError(errors)
 
-        return None
+        return self
