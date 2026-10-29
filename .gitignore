@@ -2,5 +2,4 @@
 *cache*
 .venv
 dist
-uv.lock
 mazegen.egg-info
