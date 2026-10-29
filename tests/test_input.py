@@ -12,13 +12,9 @@ from mazegen.maze import ALL_WALLS, Maze
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 APP_MODULE_PATH = PROJECT_ROOT / "a_maze_ing.py"
-APP_SPEC = importlib.util.spec_from_file_location(
-    "a_maze_ing", APP_MODULE_PATH
-)
+APP_SPEC = importlib.util.spec_from_file_location("a_maze_ing", APP_MODULE_PATH)
 if APP_SPEC is None or APP_SPEC.loader is None:
-    raise ImportError(
-        f"Cannot load application module from {APP_MODULE_PATH}"
-    )
+    raise ImportError(f"Cannot load application module from {APP_MODULE_PATH}")
 APP_MODULE = importlib.util.module_from_spec(APP_SPEC)
 APP_SPEC.loader.exec_module(APP_MODULE)
 
@@ -80,7 +76,8 @@ def test_parse_config_normalizes_keys_to_uppercase(tmp_path: Path) -> None:
 
 def test_parse_config_keeps_values_after_equals(tmp_path: Path) -> None:
     path = write_config(
-        tmp_path / "config.txt", "OUTPUT_FILE=maze=backup.txt\n"
+        tmp_path / "config.txt",
+        "OUTPUT_FILE=maze=backup.txt\n",
     )
 
     assert parse_config(str(path))["OUTPUT_FILE"] == "maze"
@@ -286,6 +283,25 @@ def test_build_maze_rejects_an_existing_non_writable_output_file(
         build_maze(config)
 
 
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "../maze.txt",
+        "../../maze.txt",
+        "folder/../maze.txt",
+        "folder/../../maze.txt",
+        "./../maze.txt",
+    ],
+)
+def test_build_maze_rejects_parent_traversal_in_output_paths(
+    filename: str,
+) -> None:
+    config = {**VALID_CONFIG, "OUTPUT_FILE": filename}
+
+    with pytest.raises(DataValidationError, match="parent|traversal|relative|path"):
+        build_maze(config)
+
+
 def test_maze_initializes_every_cell_with_all_walls(tmp_path: Path) -> None:
     maze = Maze(
         width=5,
@@ -309,7 +325,6 @@ def test_maze_rejects_missing_required_model_fields() -> None:
             entry=(0, 0),
             exit=(4, 4),
             perfect=True,
-            # Intentionally omit output_file to verify required fields.
         )
 
 
@@ -321,8 +336,10 @@ def test_maze_rejects_missing_required_model_fields() -> None:
     ],
 )
 def test_main_requires_exactly_one_config_argument(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
-    argv: list[str], expected: str
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    argv: list[str],
+    expected: str,
 ) -> None:
     monkeypatch.setattr(sys, "argv", argv)
 
@@ -334,8 +351,9 @@ def test_main_requires_exactly_one_config_argument(
 
 
 def test_main_reports_a_missing_config_file(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
-    tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
 ) -> None:
     monkeypatch.setattr(
         sys, "argv", ["a_maze_ing.py", str(tmp_path / "no.txt")]
