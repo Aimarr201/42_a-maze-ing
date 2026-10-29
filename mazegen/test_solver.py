@@ -51,3 +51,36 @@ def test_shortest_path_length_in_open_grid() -> None:
     """Corner to corner needs (width-1) + (height-1) steps."""
     maze = open_maze(6, 5, exit=(5, 4))
     assert len(solve_maze(maze)) == 5 + 4
+
+def test_goes_around_a_wall() -> None:
+    """With a wall in the way, BFS finds the shortest detour."""
+    maze = open_maze(5, 5, exit=(4, 0))
+    maze.add_wall((1, 0), "E")  # block the straight way
+    path = solve_maze(maze)
+    cells = path_to_cells(maze, path)
+    assert len(path) == 6  # one step down, the corridor, one step up
+    assert cells[0] == maze.entry and cells[-1] == maze.exit
+
+
+def test_snake_has_a_single_long_path() -> None:
+    """In a zigzag corridor the path visits every cell."""
+    maze = snake_maze(5)
+    path = solve_maze(maze)
+    assert len(path) == 5 * 5 - 1
+    assert len(set(path_to_cells(maze, path))) == 25
+
+
+def test_unreachable_exit_raises() -> None:
+    """A closed maze has no solution: clear error, not a crash."""
+    maze = closed_maze(5, 5, exit=(4, 4))
+    with pytest.raises(GenerationError):
+        solve_maze(maze)
+
+
+def test_path_to_cells_rejects_wall_crossing() -> None:
+    """A path through a wall or with a bad letter is an error."""
+    maze = closed_maze(5, 5, exit=(4, 4))
+    with pytest.raises(GenerationError):
+        path_to_cells(maze, "E")
+    with pytest.raises(GenerationError):
+        path_to_cells(maze, "X")
