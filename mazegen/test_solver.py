@@ -40,3 +40,14 @@ def snake_maze(size: int) -> Maze:
         if y + 1 < size:
             maze.remove_wall((size - 1 if y % 2 == 0 else 0, y), "S")
     return maze
+
+def test_straight_corridor() -> None:
+    """In an open grid the shortest path goes straight."""
+    maze = open_maze(5, 5, exit=(4, 0))
+    assert solve_maze(maze) == "EEEE"
+
+
+def test_shortest_path_length_in_open_grid() -> None:
+    """Corner to corner needs (width-1) + (height-1) steps."""
+    maze = open_maze(6, 5, exit=(5, 4))
+    assert len(solve_maze(maze)) == 5 + 4
