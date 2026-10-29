@@ -109,6 +109,9 @@ class Maze(BaseModel):
                 if cell < 0 or cell > ALL_WALLS:
                     errors.append(f"Cell ({x}, {y}) has an invalid wall mask: {cell}.")
 
+        if "../" in str(self.output_file):
+            errors.append("Output file path cannot contain parent traversal '../'.")
+
         if not self.output_file.endswith(".txt"):
             errors.append("Output file must have a valid extension .txt.")
         else:
