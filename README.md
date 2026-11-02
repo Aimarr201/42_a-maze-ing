@@ -16,3 +16,5 @@ display), so it can be installed with pip and reused in another project.
 | `generator.py` | `MazeGenerator`: |
 | `solver.py` | `solve_maze`: shortest path from the entry to the exit |
 | `errors.py` | Custom exceptions (`MazeError` and its children) |
+
+Sigo con readme y subo pr para incorporat cambio
