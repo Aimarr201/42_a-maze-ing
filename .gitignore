@@ -3,3 +3,5 @@
 .venv
 dist
 mazegen.egg-info
+maze.txt
+maze_analyzer.py
