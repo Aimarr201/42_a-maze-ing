@@ -59,13 +59,21 @@ def build_maze(config: dict[str, str]) -> Maze:
     if missing:
         raise DataValidationError(missing)
 
+
+    if raw_perfect is None:
+        perfect_value = "true"
+    else:
+        perfect_value = raw_perfect.strip().lower()
+    if perfect_value == "":
+        perfect_value = "true"
+
     return Maze(
         width=int(config["WIDTH"]),
         height=int(config["HEIGHT"]),
         entry=tuple(int(x) for x in config["ENTRY"].split(",")),
         exit=tuple(int(x) for x in config["EXIT"].split(",")),
         output_file=config["OUTPUT_FILE"],
-        perfect=config["PERFECT"].lower() in ("true", "1", "yes"),
+        perfect=perfect_value in ("true", "1", "yes"),
     )
 
 
