@@ -47,7 +47,6 @@ def build_maze(config: dict[str, str]) -> Maze:
         "HEIGHT": "Height",
         "ENTRY": "Entry",
         "EXIT": "Exit",
-        "PERFECT": "Perfect",
         "OUTPUT_FILE": "Output file",
     }
     missing = []
