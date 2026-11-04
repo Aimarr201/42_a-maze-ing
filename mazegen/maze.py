@@ -22,7 +22,12 @@ Cada celda es un número entero donde cada bit indica si un muro está CERRADO:
 Por lo tanto, 15 (0b1111) es una celda con los cuatro muros cerrados y 0 es una
 celda sin muros. Este es también el formato del archivo de salida.
 """
-from dataclasses import dataclass, field
+import os
+from pathlib import Path
+
+from pydantic import BaseModel, Field, model_validator
+
+from mazegen.errors import DataValidationError
 
 Coord = tuple[int, int]  # (x, y): x = column, y = row
 
@@ -40,8 +45,8 @@ DIRS: dict[str, tuple[int, int, int, int]] = {
     "W": (-1, 0, WEST, EAST),
 }
 
-@dataclass
-class Maze:
+
+class Maze(BaseModel):
     """A maze grid.
 
         Attributes:
@@ -52,6 +57,8 @@ class Maze:
             exit: Coordinates of the exit cell.
             pattern_cells: Cells that draw the "42" (always fully closed).
             seed: Seed used to generate the maze.
+            perfect: Whether the generated maze is perfect.
+            output_file: File used to export the maze.
         """
     """Una cuadrícula de laberinto.
 
@@ -63,14 +70,59 @@ class Maze:
         exit: Coordenadas de la celda de salida.
         pattern_cells: Celdas que dibujan el "42" (siempre completamente cerradas).
         seed: Semilla utilizada para generar el laberinto.
+        perfect: Indica si el laberinto generado es perfecto.
+        output_file: Archivo para exportar el laberinto.
     """
     width: int
     height: int
-    cells: list[list[int]]
+    cells: list[list[int]] = Field(default_factory=list)
     entry: Coord
     exit: Coord
-    pattern_cells: set[Coord] = field(default_factory=set)
+    pattern_cells: set[Coord] = Field(default_factory=set)
     seed: int | None = None
+    perfect: bool
+    output_file: str
+
+    @model_validator(mode="after")
+    def validate_model(self) -> "Maze":
+        errors: list[str] = []
+
+        if not (5 <= self.width <= 50):
+            errors.append(f"Width must be between 5 and 50 (got {self.width}).")
+
+        if not (5 <= self.height <= 50):
+            errors.append(f"Height must be between 5 and 50 (got {self.height}).")
+
+        if not (0 <= self.entry[0] < self.width and 0 <= self.entry[1] < self.height):
+            errors.append(f"Entry coordinates {self.entry} are out of bounds.")
+
+        if not (0 <= self.exit[0] < self.width and 0 <= self.exit[1] < self.height):
+            errors.append(f"Exit coordinates {self.exit} are out of bounds.")
+
+        if self.entry == self.exit:
+            errors.append("Entry and exit coordinates cannot be the same.")
+
+        self.cells = [[ALL_WALLS for _ in range(self.width)] for _ in range(self.height)]
+
+        for y, row in enumerate(self.cells):
+            for x, cell in enumerate(row):
+                if cell < 0 or cell > ALL_WALLS:
+                    errors.append(f"Cell ({x}, {y}) has an invalid wall mask: {cell}.")
+
+        if "../" in str(self.output_file):
+            errors.append("Output file path cannot contain parent traversal '../'.")
+
+        if not self.output_file.endswith(".txt"):
+            errors.append("Output file must have a valid extension .txt.")
+        else:
+            file_path = Path(self.output_file)
+            if file_path.exists() and not os.access(file_path, os.W_OK):
+                errors.append(f"Output file '{self.output_file}' exists but is not writable.")
+
+        if errors:
+            raise DataValidationError(errors)
+
+        return self
 
     def in_bounds(self, coord: Coord) -> bool:
         """Tell if a coordinate is inside the grid."""

@@ -1,0 +1,5 @@
+*.pyc
+*cache*
+.venv
+dist
+mazegen.egg-info

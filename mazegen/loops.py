@@ -1,3 +1,6 @@
+from mazegen.maze import Maze
+
+
 def count_loops(maze: Maze) -> int:
     nodes = 0
     edges = 0

@@ -1,7 +1,5 @@
 *Este proyecto ha sido creado como parte del currículo de 42 amendibi y luciamar*
 
----
-
 ## Reusable module: `mazegen`
 
 The `mazegen` package contains everything related to the maze itself and
