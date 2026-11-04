@@ -1,3 +1,11 @@
+"""Terminal (ASCII) display of the maze, with keyboard interaction.
+
+The module is split in three layers, from the simplest to the one that
+talks to the user:
+
+1. ``build_canvas``: turns a ``Maze`` into a grid of "kinds" (wall,
+   floor, path...). It knows nothing about colours, so it is easy to test.
+"""
 import os
 import sys
 import time
@@ -77,3 +85,34 @@ def supports_color() -> bool:
         and "NO_COLOR" not in os.environ
         and os.environ.get("TERM") != "dumb"
     )
+
+def build_canvas(maze: Maze, path: str = "") -> list[list[str]]:
+    """Draw the maze on a grid of kinds (WALL, FLOOR, PATH, ...).
+
+    Args:
+        maze: The maze to draw.
+        path: Shortest path as letters N, E, S, W. Empty to not draw it.
+
+    Returns:
+        ``canvas[row][column]`` with (2H + 1) rows and (2W + 1) columns.
+
+    Raises:
+        GenerationError: If ``path`` crosses a wall.
+    """
+    canvas = [
+        [WALL] * (2 * maze.width + 1) for _ in range(2 * maze.height + 1)
+    ]
+    for y in range(maze.height):
+        for x in range(maze.width):
+            canvas[2 * y + 1][2 * x + 1] = FLOOR
+            if x + 1 < maze.width and not maze.has_wall((x, y), "E"):
+                canvas[2 * y + 1][2 * x + 2] = FLOOR
+            if y + 1 < maze.height and not maze.has_wall((x, y), "S"):
+                canvas[2 * y + 2][2 * x + 1] = FLOOR
+
+    _draw_pattern(canvas, maze)
+    if path:
+        _draw_path(canvas, maze, path)
+    canvas[2 * maze.entry[1] + 1][2 * maze.entry[0] + 1] = ENTRY
+    canvas[2 * maze.exit[1] + 1][2 * maze.exit[0] + 1] = EXIT
+    return canvas
