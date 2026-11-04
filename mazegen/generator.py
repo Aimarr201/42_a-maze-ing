@@ -54,7 +54,7 @@ def _make_rng(maze: Maze) -> random.Random:
 
 def _wall_count(maze: Maze, coord: Coord) -> int:
     """Number of closed walls of a cell."""
-    return bin(maze.cells[coord[1]][coord[0]]).count("1")
+    return maze.cells[coord[1]][coord[0]].bit_count()
 
 
 def _unvisited_neighbors(
@@ -177,7 +177,15 @@ def _limit_walls(maze: Maze, rng: random.Random) -> Iterator[Step]:
                 break  # nothing can be opened (surrounded by border/pattern)
 
             rng.shuffle(options)
-            options.sort(key=lambda o: _wall_count(maze, o[1]) <= 2)
+
+            preferred: list[tuple[str, Coord]] = []
+            fallback: list[tuple[str, Coord]] = []
+            for direction, other in options:
+                if _wall_count(maze, other) > 2:
+                    preferred.append((direction, other))
+                else:
+                    fallback.append((direction, other))
+            options = preferred + fallback
 
             chosen: tuple[str, Coord] | None = None
             for direction, other in options:
