@@ -162,14 +162,14 @@ def test_build_maze_rejects_all_missing_required_fields() -> None:
     with pytest.raises(DataValidationError) as error:
         build_maze({})
 
-    assert len(error.value.errors) == 6
+    assert len(error.value.errors) == 5
     assert "Width is required" in str(error.value)
     assert "Output file is required" in str(error.value)
 
 
 @pytest.mark.parametrize(
     "field",
-    ["WIDTH", "HEIGHT", "ENTRY", "EXIT", "PERFECT", "OUTPUT_FILE"],
+    ["WIDTH", "HEIGHT", "ENTRY", "EXIT", "OUTPUT_FILE"],
 )
 def test_build_maze_rejects_blank_required_fields(field: str) -> None:
     config = {**VALID_CONFIG, field: "   "}
@@ -184,6 +184,12 @@ def test_build_maze_rejects_non_integer_dimensions(field: str) -> None:
 
     with pytest.raises(ValueError):
         build_maze(config)
+
+
+def test_build_maze_defaults_perfect_to_true_when_missing() -> None:
+    config = {k: v for k, v in VALID_CONFIG.items() if k != "PERFECT"}
+
+    assert build_maze(config).perfect is True
 
 
 @pytest.mark.parametrize(

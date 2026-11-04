@@ -1,0 +1,233 @@
+"""Maze generation algorithm (iterative recursive backtracker).
+
+The generator is a Python generator: it yields a ``Step`` after every
+change made to the maze, so a visualizer can redraw the grid between
+steps. If you do not need to animate, use ``generate`` which consumes
+the whole generator at once.
+
+Usage (animated):
+
+    for step in generate_steps(maze):
+        draw(maze, step)      # maze is already updated here
+        time.sleep(0.02)
+
+Usage (instant):
+
+    generate(maze)
+
+Rules:
+    * The maze starts with every wall closed (``Maze`` already does it).
+    * Pattern cells ("42") are never opened.
+    * Perfect maze: spanning tree, a single path between any two cells.
+    * Not perfect: loops are added and every cell (except pattern cells)
+      ends with at most 2 closed walls, so there are no dead ends.
+"""
+import random
+from typing import Iterator, NamedTuple
+
+# Adjust this import to wherever your Maze class lives.
+from mazegen.maze import Coord, Maze
+
+
+class Step(NamedTuple):
+    """One visible step of the generation.
+
+    Attributes:
+        kind: ``"carve"`` (a wall of the DFS was opened),
+            ``"backtrack"`` (the DFS goes back to a previous cell),
+            ``"extra"`` (extra wall opened to make a loop) or
+            ``"deadend"`` (wall opened to respect the max of 2 walls).
+        cell: Cell where the algorithm currently is.
+        other: Neighbour involved in the step (None for backtrack).
+    """
+    kind: str
+    cell: Coord
+    other: Coord | None = None
+
+
+def _make_rng(maze: Maze) -> random.Random:
+    """Build the random generator, creating a seed if there is none."""
+    if maze.seed is None:
+        maze.seed = random.randrange(2**32)
+    return random.Random(maze.seed)
+
+
+def _wall_count(maze: Maze, coord: Coord) -> int:
+    """Number of closed walls of a cell."""
+    return maze.cells[coord[1]][coord[0]].bit_count()
+
+
+def _unvisited_neighbors(
+    maze: Maze, coord: Coord, visited: set[Coord]
+) -> list[tuple[str, Coord]]:
+    """Neighbours not visited yet. Pattern cells are already in visited."""
+    return [
+        (direction, other)
+        for direction, other in maze.neighbors(coord)
+        if other not in visited
+    ]
+
+
+def _backtracker(maze: Maze, rng: random.Random) -> Iterator[Step]:
+    """Carve a perfect maze (spanning tree) starting from the entry."""
+    # Pattern cells ("42") count as visited, so they are never opened.
+    visited: set[Coord] = set(maze.pattern_cells)
+    start = maze.entry
+    visited.add(start)
+    stack: list[Coord] = [start]
+
+    while stack:
+        current = stack[-1]
+        options = _unvisited_neighbors(maze, current, visited)
+
+        if not options:
+            stack.pop()
+            if stack:
+                yield Step("backtrack", stack[-1])
+            continue
+
+        direction, nxt = rng.choice(options)
+        maze.remove_wall(current, direction)
+        visited.add(nxt)
+        stack.append(nxt)
+        yield Step("carve", current, nxt)
+
+
+def _opens_big_area(maze: Maze, coord: Coord, direction: str) -> bool:
+    """Tell if the opened wall between coord and its neighbour leaves a
+    fully open 2x2 block (a wide area, not a corridor)."""
+    x, y = coord
+    if direction in ("E", "W"):
+        # horizontal edge: blocks above and below it
+        left = x if direction == "E" else x - 1
+        origins = [(left, y - 1), (left, y)]
+    else:
+        top = y if direction == "S" else y - 1
+        origins = [(x - 1, top), (x, top)]
+
+    for ox, oy in origins:
+        if not (0 <= ox and ox + 1 < maze.width and 0 <= oy and oy + 1 < maze.height):
+            continue
+        if (
+            not maze.has_wall((ox, oy), "E")
+            and not maze.has_wall((ox, oy), "S")
+            and not maze.has_wall((ox, oy + 1), "E")
+            and not maze.has_wall((ox + 1, oy), "S")
+        ):
+            return True
+    return False
+
+
+def _add_loops(maze: Maze, rng: random.Random, ratio: float) -> Iterator[Step]:
+    """Open extra walls so the maze has several paths (not perfect)."""
+    candidates: list[tuple[Coord, str, Coord]] = []
+    for y in range(maze.height):
+        for x in range(maze.width):
+            coord = (x, y)
+            if coord in maze.pattern_cells:
+                continue
+            for direction in ("E", "S"):  # each wall only once
+                other = maze.neighbor(coord, direction)
+                if (
+                    maze.in_bounds(other)
+                    and other not in maze.pattern_cells
+                    and maze.has_wall(coord, direction)
+                ):
+                    candidates.append((coord, direction, other))
+
+    rng.shuffle(candidates)
+    amount = int(len(candidates) * ratio)
+
+    for coord, direction, other in candidates[:amount]:
+        maze.remove_wall(coord, direction)
+        if _opens_big_area(maze, coord, direction):
+            maze.add_wall(coord, direction)  # undo, would be too wide
+            continue
+        yield Step("extra", coord, other)
+
+
+def _limit_walls(maze: Maze, rng: random.Random) -> Iterator[Step]:
+    """Make every cell (except pattern cells) have at most 2 walls.
+
+    Cells with 3 walls (dead ends) get one more wall opened. Opening a
+    wall never adds walls to another cell, so one pass is enough.
+
+    For each cell the candidates are tried in this order of preference:
+    neighbours that also have too many walls first (one opening fixes
+    two cells), and never an opening that creates a 2x2 open block. If
+    every candidate would create a 2x2 block, the limit of walls wins
+    over the 2x2 rule and one of them is opened anyway.
+    """
+    cells = [
+        (x, y)
+        for y in range(maze.height)
+        for x in range(maze.width)
+        if (x, y) not in maze.pattern_cells
+    ]
+    rng.shuffle(cells)
+
+    for coord in cells:
+        while _wall_count(maze, coord) > 2:
+            options = [
+                (direction, other)
+                for direction, other in maze.neighbors(coord)
+                if other not in maze.pattern_cells and maze.has_wall(coord, direction)
+            ]
+            if not options:
+                break  # nothing can be opened (surrounded by border/pattern)
+
+            rng.shuffle(options)
+
+            preferred: list[tuple[str, Coord]] = []
+            fallback: list[tuple[str, Coord]] = []
+            for direction, other in options:
+                if _wall_count(maze, other) > 2:
+                    preferred.append((direction, other))
+                else:
+                    fallback.append((direction, other))
+            options = preferred + fallback
+
+            chosen: tuple[str, Coord] | None = None
+            for direction, other in options:
+                maze.remove_wall(coord, direction)
+                if _opens_big_area(maze, coord, direction):
+                    maze.add_wall(coord, direction)
+                    continue
+                chosen = (direction, other)
+                break
+
+            if chosen is None:  # relax the 2x2 rule, walls limit is mandatory
+                direction, other = options[0]
+                maze.remove_wall(coord, direction)
+                chosen = (direction, other)
+
+            yield Step("deadend", coord, chosen[1])
+
+
+def generate_steps(maze: Maze, loop_ratio: float = 0.1) -> Iterator[Step]:
+    """Generate the maze step by step.
+
+    The maze is modified in place and a ``Step`` is yielded after each
+    change, so the maze is always in a drawable state when you receive it.
+
+    Args:
+        maze: Maze to fill (uses entry, pattern_cells, seed and perfect).
+        loop_ratio: Fraction of the remaining walls opened when the maze
+            is not perfect. Ignored if ``maze.perfect`` is True.
+
+    Yields:
+        One ``Step`` per change.
+    """
+    rng = _make_rng(maze)
+
+    yield from _backtracker(maze, rng)
+
+    if not maze.perfect:
+        yield from _add_loops(maze, rng, loop_ratio)
+        yield from _limit_walls(maze, rng)
+
+
+def generate(maze: Maze, loop_ratio: float = 0.1) -> None:
+    """Generate the maze at once, without animation."""
+    for _ in generate_steps(maze, loop_ratio):
+        pass

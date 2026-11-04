@@ -80,7 +80,7 @@ class Maze(BaseModel):
     exit: Coord
     pattern_cells: set[Coord] = Field(default_factory=set)
     seed: int | None = None
-    perfect: bool
+    perfect: bool = True
     output_file: str
 
     @model_validator(mode="after")
