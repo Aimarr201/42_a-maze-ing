@@ -116,3 +116,51 @@ def build_canvas(maze: Maze, path: str = "") -> list[list[str]]:
     canvas[2 * maze.entry[1] + 1][2 * maze.entry[0] + 1] = ENTRY
     canvas[2 * maze.exit[1] + 1][2 * maze.exit[0] + 1] = EXIT
     return canvas
+
+def _draw_pattern(canvas: list[list[str]], maze: Maze) -> None:
+    """Paint the "42" cells, and the walls between them, as PATTERN.
+
+    Without filling the walls in between, each digit would look like a
+    set of separated blocks instead of one solid shape.
+    """
+    cells = maze.pattern_cells
+    for x, y in cells:
+        canvas[2 * y + 1][2 * x + 1] = PATTERN
+        if (x + 1, y) in cells:
+            canvas[2 * y + 1][2 * x + 2] = PATTERN
+        if (x, y + 1) in cells:
+            canvas[2 * y + 2][2 * x + 1] = PATTERN
+        if {(x + 1, y), (x, y + 1), (x + 1, y + 1)} <= cells:
+            canvas[2 * y + 2][2 * x + 2] = PATTERN
+
+
+def _draw_path(canvas: list[list[str]], maze: Maze, path: str) -> None:
+    """Paint the cells of the path and the openings between them."""
+    cells = path_to_cells(maze, path)
+    for (ax, ay), (bx, by) in zip(cells, cells[1:]):
+        canvas[2 * ay + 1][2 * ax + 1] = PATH
+        canvas[ay + by + 1][ax + bx + 1] = PATH  # the opening in between
+        canvas[2 * by + 1][2 * bx + 1] = PATH
+
+
+def _color_code(kind: str, options: RenderOptions) -> int:
+    """Background colour code of a kind of canvas position."""
+    if kind == WALL:
+        return COLORS[options.wall_color]
+    if kind == PATTERN:
+        return COLORS[options.pattern_color]
+    return {
+        PATH: PATH_COLOR,
+        ENTRY: ENTRY_COLOR,
+        EXIT: EXIT_COLOR,
+    }.get(kind, -1)
+
+
+def _paint(kind: str, options: RenderOptions) -> str:
+    """Text for one canvas position (two characters wide)."""
+    if not options.use_color:
+        return PLAIN_SYMBOLS[kind]
+    code = _color_code(kind, options)
+    if code < 0:  # floor: no colour
+        return "  "
+    return f"\033[48;5;{code}m  {RESET}"
