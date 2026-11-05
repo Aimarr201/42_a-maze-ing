@@ -307,6 +307,10 @@ class Maze(BaseModel):
                 for y in range(self.height)
                 for x in range(self.width)
                 if (x, y) in playable_cells
+                and not any(
+                    n in self.pattern_cells
+                    for _, n in self.neighbors((x, y))
+                )
             ):
                 return False
 
