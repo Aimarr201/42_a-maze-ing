@@ -58,7 +58,7 @@ def build_maze(config: dict[str, str]) -> Maze:
     if missing:
         raise DataValidationError(missing)
 
-
+    raw_perfect = config.get("PERFECT")
     if raw_perfect is None:
         perfect_value = "true"
     else:
