@@ -2,6 +2,7 @@ from collections.abc import Callable
 
 import pytest
 
+from mazegen.errors import GenerationError
 from mazegen.generator import generate
 from mazegen.maze import ALL_WALLS, Maze
 from mazegen.pattern import pattern_42_cells
@@ -39,6 +40,15 @@ def test_generated_maze_with_pattern_has_a_valid_layout() -> None:
     assert pattern_cells is not None
 
     maze = make_generated_maze(pattern_cells=pattern_cells)
+
+    assert maze.has_valid_layout()
+
+
+def test_generated_nonperfect_maze_with_pattern_has_a_valid_layout() -> None:
+    pattern_cells = pattern_42_cells(10, 10)
+    assert pattern_cells is not None
+
+    maze = make_generated_maze(perfect=False, pattern_cells=pattern_cells)
 
     assert maze.has_valid_layout()
 
@@ -106,3 +116,50 @@ def test_layout_rejects_equal_entry_and_exit() -> None:
     maze.exit = maze.entry
 
     assert not maze.has_valid_layout()
+
+
+def test_generate_raises_generation_error_on_invalid_layout() -> None:
+    maze = Maze.model_construct(
+        width=10,
+        height=10,
+        entry=(0, 0),
+        exit=(0, 0),
+        cells=[[ALL_WALLS] * 10 for _ in range(10)],
+        pattern_cells=set(),
+        seed=42,
+        perfect=True,
+        output_file="maze.txt",
+    )
+    with pytest.raises(GenerationError, match="valid maze layout"):
+        generate(maze, max_attempts=5)
+
+
+def test_generate_retries_until_valid_layout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    maze = Maze.model_construct(
+        width=10,
+        height=10,
+        entry=(0, 0),
+        exit=(9, 9),
+        cells=[[ALL_WALLS] * 10 for _ in range(10)],
+        pattern_cells=set(),
+        seed=42,
+        perfect=True,
+        output_file="maze.txt",
+    )
+    real_validator = Maze.has_valid_layout
+    call_count = 0
+
+    def mock_validator(self: Maze) -> bool:
+        nonlocal call_count
+        call_count += 1
+        if call_count < 3:
+            return False
+        return real_validator(self)
+
+    monkeypatch.setattr(Maze, "has_valid_layout", mock_validator)
+    generate(maze)
+
+    assert call_count == 3
+    assert maze.has_valid_layout()
