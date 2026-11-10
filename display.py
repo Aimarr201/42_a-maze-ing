@@ -9,7 +9,6 @@ talks to the user:
 import os
 import sys
 import time
-from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from mazegen.errors import MazeError
@@ -55,10 +54,6 @@ RESET = "\033[0m"
 CLEAR_SCREEN = "\033[H\033[J"
 CURSOR_HOME = "\033[H"
 
-MENU = (
-    "[1] New maze  [2] Show/hide path  [3] Wall colour  "
-    "[4] 42 colour  [5] Quit"
-)
 
 
 @dataclass
