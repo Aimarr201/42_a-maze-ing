@@ -25,8 +25,8 @@ Rules:
 import random
 from typing import Iterator, NamedTuple
 
-# Adjust this import to wherever your Maze class lives.
-from mazegen.maze import Coord, Maze
+from mazegen.errors import GenerationError
+from mazegen.maze import ALL_WALLS, Coord, Maze
 
 
 class Step(NamedTuple):
@@ -204,30 +204,53 @@ def _limit_walls(maze: Maze, rng: random.Random) -> Iterator[Step]:
             yield Step("deadend", coord, chosen[1])
 
 
-def generate_steps(maze: Maze, loop_ratio: float = 0.1) -> Iterator[Step]:
-    """Generate the maze step by step.
+def generate_steps(
+    maze: Maze, loop_ratio: float = 0.1, max_attempts: int = 100
+) -> Iterator[Step]:
+    """Generate the maze step by step, retrying until it has a valid layout.
 
     The maze is modified in place and a ``Step`` is yielded after each
     change, so the maze is always in a drawable state when you receive it.
+    If the generated layout is invalid, generation restarts from scratch.
 
     Args:
         maze: Maze to fill (uses entry, pattern_cells, seed and perfect).
         loop_ratio: Fraction of the remaining walls opened when the maze
             is not perfect. Ignored if ``maze.perfect`` is True.
+        max_attempts: Maximum generation attempts before giving up.
 
     Yields:
         One ``Step`` per change.
+
+    Raises:
+        GenerationError: If a valid layout cannot be generated within
+            max_attempts.
     """
     rng = _make_rng(maze)
 
-    yield from _backtracker(maze, rng)
+    for _ in range(max_attempts):
+        maze.cells = [
+            [ALL_WALLS] * maze.width for _ in range(maze.height)
+        ]
 
-    if not maze.perfect:
-        yield from _add_loops(maze, rng, loop_ratio)
-        yield from _limit_walls(maze, rng)
+        yield from _backtracker(maze, rng)
+
+        if not maze.perfect:
+            yield from _add_loops(maze, rng, loop_ratio)
+            yield from _limit_walls(maze, rng)
+
+        if maze.has_valid_layout():
+            return
+
+    raise GenerationError(
+        f"Could not generate a valid maze layout "
+        f"after {max_attempts} attempts."
+    )
 
 
-def generate(maze: Maze, loop_ratio: float = 0.1) -> None:
-    """Generate the maze at once, without animation."""
-    for _ in generate_steps(maze, loop_ratio):
+def generate(
+    maze: Maze, loop_ratio: float = 0.1, max_attempts: int = 100
+) -> None:
+    """Generate the maze at once, retrying until layout constraints are met."""
+    for _ in generate_steps(maze, loop_ratio, max_attempts=max_attempts):
         pass

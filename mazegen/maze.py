@@ -22,6 +22,8 @@ Cada celda es un número entero donde cada bit indica si un muro está CERRADO:
 Por lo tanto, 15 (0b1111) es una celda con los cuatro muros cerrados y 0 es una
 celda sin muros. Este es también el formato del archivo de salida.
 """
+from collections import deque
+
 import os
 from pathlib import Path
 
@@ -182,6 +184,137 @@ class Maze(BaseModel):
             if self.in_bounds(other) and not self.has_wall(coord, direction):
                 result.append((direction, other))
         return result
+
+
+    def has_valid_layout(self) -> bool:
+        """Return whether the maze satisfies its layout constraints.
+
+        The outer borders must be closed, every playable cell must be
+        reachable from the entry, and no fully open 3x3 area is allowed. A
+        2x3 or 3x2 open area is the largest permitted area. Pattern cells are
+        blocked and are excluded from the playable graph.
+
+        For a perfect maze, the playable-cell graph must have exactly one
+        fewer edge than cells. This guarantees that it is connected, contains
+        no loops, and has a unique path between any two cells.
+
+        For a non-perfect maze, the playable-cell graph must contain at least
+        two independent cycles. Every playable cell must have at least two
+        accessible neighbours, so it has at most two walls, including border
+        walls. This keeps the four corners and the centre playable and
+        disallows dead ends.
+        """
+        if (
+            len(self.cells) != self.height
+            or any(len(row) != self.width for row in self.cells)
+        ):
+            return False
+
+        if any(
+            not isinstance(cell, int) or cell < 0 or cell > ALL_WALLS
+            for row in self.cells
+            for cell in row
+        ):
+            return False
+
+        if (
+            not self.in_bounds(self.entry)
+            or not self.in_bounds(self.exit)
+            or self.entry == self.exit
+            or self.entry in self.pattern_cells
+            or self.exit in self.pattern_cells
+            or any(not self.in_bounds(coord) for coord in self.pattern_cells)
+        ):
+            return False
+
+        for coord in self.pattern_cells:
+            if self.cells[coord[1]][coord[0]] != ALL_WALLS:
+                return False
+
+        playable_cells = {
+            (x, y)
+            for y in range(self.height)
+            for x in range(self.width)
+            if (x, y) not in self.pattern_cells
+        }
+
+        for x in range(self.width):
+            if not self.cells[0][x] & NORTH:
+                return False
+            if not self.cells[self.height - 1][x] & SOUTH:
+                return False
+        for y in range(self.height):
+            if not self.cells[y][0] & WEST:
+                return False
+            if not self.cells[y][self.width - 1] & EAST:
+                return False
+
+        for y in range(self.height):
+            for x in range(self.width):
+                coord = (x, y)
+                for direction in ("E", "S"):
+                    other = self.neighbor(coord, direction)
+                    if not self.in_bounds(other):
+                        continue
+                    _, _, mine, theirs = DIRS[direction]
+                    if bool(self.cells[y][x] & mine) != bool(
+                        self.cells[other[1]][other[0]] & theirs
+                    ):
+                        return False
+
+        for y in range(self.height - 2):
+            for x in range(self.width - 2):
+                horizontal_open = all(
+                    not self.has_wall((x + offset_x, y + offset_y), "E")
+                    for offset_y in range(3)
+                    for offset_x in range(2)
+                )
+                vertical_open = all(
+                    not self.has_wall((x + offset_x, y + offset_y), "S")
+                    for offset_y in range(2)
+                    for offset_x in range(3)
+                )
+                if horizontal_open and vertical_open:
+                    return False
+
+        visited: set[Coord] = {self.entry}
+        pending: deque[Coord] = deque([self.entry])
+        while pending:
+            current = pending.popleft()
+            for _, other in self.open_neighbors(current):
+                if other in playable_cells and other not in visited:
+                    visited.add(other)
+                    pending.append(other)
+
+        if len(visited) != len(playable_cells):
+            return False
+
+        open_edges = sum(
+            not self.has_wall((x, y), direction)
+            for y in range(self.height)
+            for x in range(self.width)
+            for direction in ("E", "S")
+            if (x, y) in playable_cells
+        )
+        if self.perfect:
+            if open_edges != len(playable_cells) - 1:
+                return False
+        else:
+            if open_edges < len(playable_cells) + 1:
+                return False
+            if any(
+                len(self.open_neighbors((x, y))) < 2
+                for y in range(self.height)
+                for x in range(self.width)
+                if (x, y) in playable_cells
+                and not any(
+                    n in self.pattern_cells
+                    for _, n in self.neighbors((x, y))
+                )
+            ):
+                return False
+
+        return True
 
     def to_hex_rows(self) -> list[str]:
         """Return one hexadecimal string per row (output file format)."""
