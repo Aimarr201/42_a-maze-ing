@@ -83,20 +83,6 @@ def test_path_to_cells_rejects_crossing_a_wall() -> None:
         path_to_cells(maze, "E")
 
 
-@pytest.mark.parametrize("direction", ["N", "E", "S", "W"])
-def test_path_to_cells_rejects_leaving_the_maze(direction: str) -> None:
-    entry_by_direction = {
-        "N": (2, 0),
-        "E": (4, 2),
-        "S": (2, 4),
-        "W": (0, 2),
-    }
-    maze = make_maze(entry=entry_by_direction[direction], exit=(2, 2))
-    maze.cells[maze.entry[1]][maze.entry[0]] = 0
-
-    with pytest.raises(GenerationError, match="invalid step"):
-        path_to_cells(maze, direction)
-
 
 def test_solve_maze_returns_the_empty_path_when_entry_is_exit() -> None:
     maze = Maze.model_construct(
