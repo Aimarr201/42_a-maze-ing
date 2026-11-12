@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from mazegen.errors import DataValidationError
 from mazegen.maze import ALL_WALLS, Maze
+from mazegen.generator import generate
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -374,3 +375,55 @@ def test_main_reports_a_missing_config_file(
 
     assert error.value.code == 1
     assert "not found" in capsys.readouterr().out
+
+
+def test_generate_is_reproducible_with_the_same_seed() -> None:
+    maze_a = Maze(
+        width=11,
+        height=11,
+        entry=(0, 0),
+        exit=(10, 10),
+        output_file="maze.txt",
+        seed=424242,
+        perfect=False,
+    )
+    maze_b = Maze(
+        width=11,
+        height=11,
+        entry=(0, 0),
+        exit=(10, 10),
+        output_file="maze.txt",
+        seed=424242,
+        perfect=False,
+    )
+
+    generate(maze_a, loop_ratio=0.3)
+    generate(maze_b, loop_ratio=0.3)
+
+    assert maze_a.cells == maze_b.cells
+
+
+def test_generate_changes_when_seed_changes() -> None:
+    maze_a = Maze(
+        width=11,
+        height=11,
+        entry=(0, 0),
+        exit=(10, 10),
+        output_file="maze.txt",
+        seed=12345,
+        perfect=False,
+    )
+    maze_b = Maze(
+        width=11,
+        height=11,
+        entry=(0, 0),
+        exit=(10, 10),
+        output_file="maze.txt",
+        seed=54321,
+        perfect=False,
+    )
+
+    generate(maze_a, loop_ratio=0.3)
+    generate(maze_b, loop_ratio=0.3)
+
+    assert maze_a.cells != maze_b.cells
