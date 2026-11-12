@@ -1,18 +1,24 @@
-"""Terminal (ASCII) display of the maze, with keyboard interaction.
+"""Terminal (ASCII) display of the maze.
 
 The module is split in three layers, from the simplest to the one that
-talks to the user:
+renders the final frame:
 
-1. ``build_canvas``: turns a ``Maze`` into a grid of "kinds" (wall,
+1. ``build_canvas``: turns a ``Maze`` into a grid of kinds (wall,
    floor, path...). It knows nothing about colours, so it is easy to test.
+2. ``render_canvas`` and ``render_maze``: formats the canvas of kinds
+   into strings using ANSI colors or plain symbols.
+3. ``display_frame`` and ``animate_generation``: output complete frames
+   to the terminal, including ANSI cursor control for smooth redraws.
+
+Interactive input and the main event loop live in ``menu.py``.
 """
 import os
 import sys
 import time
 from dataclasses import dataclass
 
-from mazegen.errors import MazeError
-from mazegen.maze import Maze
+from mazegen.generator import generate, generate_steps
+from mazegen.maze import ALL_WALLS, Maze
 from mazegen.solver import path_to_cells
 
 WALL = "wall"
@@ -24,6 +30,7 @@ PATTERN = "pattern"
 
 # Colour name -> 256-colour code, used as background colour.
 COLORS: dict[str, int] = {
+    "yellow": 226,
     "white": 255,
     "grey": 244,
     "blue": 27,
@@ -34,6 +41,16 @@ COLORS: dict[str, int] = {
 }
 WALL_COLORS: list[str] = ["white", "grey", "blue", "magenta", "cyan"]
 PATTERN_COLORS: list[str] = ["orange", "pink", "cyan", "white"]
+PATH_COLORS: list[str] = [
+    "yellow",
+    "white",
+    "grey",
+    "blue",
+    "magenta",
+    "cyan",
+    "orange",
+    "pink",
+]
 
 # Fixed colours of the rest of the elements.
 PATH_COLOR = 226  # yellow
@@ -53,7 +70,8 @@ PLAIN_SYMBOLS: dict[str, str] = {
 RESET = "\033[0m"
 CLEAR_SCREEN = "\033[H\033[J"
 CURSOR_HOME = "\033[H"
-
+ERASE_LINE = "\033[2K"
+CLEAR_DOWN = "\033[J"
 
 
 @dataclass
@@ -64,12 +82,14 @@ class RenderOptions:
         show_path: Draw the shortest path.
         wall_color: Name of the colour of the walls (see ``COLORS``).
         pattern_color: Name of the colour of the "42" (see ``COLORS``).
+        path_color: Name of the colour of the path (see ``COLORS``).
         use_color: Use ANSI colours. If False, plain characters are used.
     """
 
     show_path: bool = False
     wall_color: str = "white"
     pattern_color: str = "orange"
+    path_color: str = "yellow"
     use_color: bool = True
 
 
@@ -80,6 +100,7 @@ def supports_color() -> bool:
         and "NO_COLOR" not in os.environ
         and os.environ.get("TERM") != "dumb"
     )
+
 
 def build_canvas(maze: Maze, path: str = "") -> list[list[str]]:
     """Draw the maze on a grid of kinds (WALL, FLOOR, PATH, ...).
@@ -111,6 +132,7 @@ def build_canvas(maze: Maze, path: str = "") -> list[list[str]]:
     canvas[2 * maze.entry[1] + 1][2 * maze.entry[0] + 1] = ENTRY
     canvas[2 * maze.exit[1] + 1][2 * maze.exit[0] + 1] = EXIT
     return canvas
+
 
 def _draw_pattern(canvas: list[list[str]], maze: Maze) -> None:
     """Paint the "42" cells, and the walls between them, as PATTERN.
@@ -144,6 +166,8 @@ def _color_code(kind: str, options: RenderOptions) -> int:
         return COLORS[options.wall_color]
     if kind == PATTERN:
         return COLORS[options.pattern_color]
+    if kind == PATH:
+        return COLORS[options.path_color]
     return {
         PATH: PATH_COLOR,
         ENTRY: ENTRY_COLOR,
@@ -154,8 +178,105 @@ def _color_code(kind: str, options: RenderOptions) -> int:
 def _paint(kind: str, options: RenderOptions) -> str:
     """Text for one canvas position (two characters wide)."""
     if not options.use_color:
-        return PLAIN_SYMBOLS[kind]
+        return PLAIN_SYMBOLS.get(kind, "  ")
     code = _color_code(kind, options)
     if code < 0:  # floor: no colour
         return "  "
     return f"\033[48;5;{code}m  {RESET}"
+
+
+def render_canvas(canvas: list[list[str]], options: RenderOptions) -> str:
+    """Turn a 2D canvas of kinds into a printable string."""
+    return "\n".join(
+        "".join(_paint(cell, options) for cell in row) for row in canvas
+    )
+
+
+def render_maze(maze: Maze, options: RenderOptions, path: str = "") -> str:
+    """Build and render the maze with the given options."""
+    drawn_path = path if options.show_path else ""
+    canvas = build_canvas(maze, drawn_path)
+    return render_canvas(canvas, options)
+
+
+def display_frame(
+    maze: Maze,
+    options: RenderOptions,
+    path: str = "",
+    message: str = "",
+    menu: str = "",
+) -> None:
+    """Render and output the maze, optional status message, and menu."""
+    content = render_maze(maze, options, path)
+    if options.use_color and sys.stdout.isatty():
+        msg_line = f"{ERASE_LINE}{message}" if message else ERASE_LINE
+        menu_line = f"{ERASE_LINE}{menu}"
+        output = (
+            f"{CURSOR_HOME}{content}\n\n"
+            f"{msg_line}\n\n"
+            f"{menu_line}\n"
+            f"{CLEAR_DOWN}"
+        )
+    else:
+        msg_line = f"\n{message}\n" if message else "\n"
+        output = f"{content}{msg_line}\n{menu}\n"
+
+    sys.stdout.write(output)
+    sys.stdout.flush()
+
+
+def animate_generation(
+    maze: Maze,
+    options: RenderOptions,
+    delay: float | None = None,
+) -> None:
+    """Animate maze generation using generator.generate_steps.
+
+    Clears the maze cells first, then carves walls step by step,
+    redrawing the canvas in place to produce a smooth animation.
+
+    Args:
+        maze: Maze model to be generated.
+        options: Rendering options including color and theme.
+        delay: Delay in seconds between animation frames.
+    """
+    maze.cells = [
+        [ALL_WALLS for _ in range(maze.width)] for _ in range(maze.height)
+    ]
+    if not (sys.stdout.isatty() and options.use_color):
+        generate(maze)
+        return
+
+    total_cells = maze.width * maze.height
+    if delay is None:
+        delay = max(0.001, min(0.015, 1.2 / max(total_cells * 2, 1)))
+
+    sys.stdout.write(CLEAR_SCREEN)
+    sys.stdout.flush()
+
+    redraw_every = 1 if total_cells <= 400 else 2
+    step_idx = 0
+
+    try:
+        for step in generate_steps(maze):
+            step_idx += 1
+            if step_idx % redraw_every != 0:
+                continue
+
+            canvas = build_canvas(maze)
+            cx, cy = step.cell
+            if 0 <= cx < maze.width and 0 <= cy < maze.height:
+                canvas[2 * cy + 1][2 * cx + 1] = PATH
+
+            content = render_canvas(canvas, options)
+            sys.stdout.write(
+                f"{CURSOR_HOME}{content}\n\n"
+                f"{ERASE_LINE}Generating maze...\n\n"
+                f"{ERASE_LINE}\n"
+                f"{CLEAR_DOWN}"
+            )
+            sys.stdout.flush()
+            if delay > 0:
+                time.sleep(delay)
+    except KeyboardInterrupt:
+        generate(maze)
