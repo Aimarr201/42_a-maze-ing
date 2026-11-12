@@ -4,11 +4,8 @@ import sys
 from display import RenderOptions, supports_color
 from menu import interactive_loop
 from mazegen.errors import DataValidationError, GenerationError
-from mazegen.exporter import export_maze
-from mazegen.generator import generate
 from mazegen.maze import Maze
 from mazegen.pattern import apply_pattern_42
-from mazegen.solver import solve_maze
 
 
 def parse_config(configfile_path: str) -> dict[str, str]:
