@@ -17,13 +17,10 @@ from mazegen.solver import solve_maze
 
 from display import (
     CLEAR_SCREEN,
-    PATTERN_COLORS,
-    PATH_COLORS,
-    RESET,
-    WALL_COLORS,
     RenderOptions,
     animate_generation,
     display_frame,
+    get_next_color,
     render_maze,
     supports_color,
 )
@@ -131,22 +128,6 @@ def interactive_loop(
         sys.stdout.flush()
         return
 
-    wall_color_idx = (
-        WALL_COLORS.index(options.wall_color)
-        if options.wall_color in WALL_COLORS
-        else 0
-    )
-    pattern_color_idx = (
-        PATTERN_COLORS.index(options.pattern_color)
-        if options.pattern_color in PATTERN_COLORS
-        else 0
-    )
-    path_color_idx = (
-        PATH_COLORS.index(options.path_color)
-        if options.path_color in PATH_COLORS
-        else 0
-    )
-
     current_path = initial_path
     animate = True
     menu = pick_menu(is_generated, animate, options.show_path)
@@ -205,20 +186,24 @@ def interactive_loop(
                 set_status_message(status, f"Path: {status_text}")
                 message = status["text"]
         elif key in ("3", "w", "W", "c", "C"):
-            wall_color_idx = (wall_color_idx + 1) % len(WALL_COLORS)
-            options.wall_color = WALL_COLORS[wall_color_idx]
+            options.wall_color = get_next_color(
+                options.wall_color,
+                {options.pattern_color, options.path_color},
+            )
             set_status_message(status, f"Wall color: {options.wall_color}")
             message = status["text"]
         elif key == "4":
-            pattern_color_idx = (
-                (pattern_color_idx + 1) % len(PATTERN_COLORS)
+            options.pattern_color = get_next_color(
+                options.pattern_color,
+                {options.wall_color, options.path_color},
             )
-            options.pattern_color = PATTERN_COLORS[pattern_color_idx]
             set_status_message(status, f"42 color: {options.pattern_color}")
             message = status["text"]
         elif key in ("5", "t", "T"):
-            path_color_idx = (path_color_idx + 1) % len(PATH_COLORS)
-            options.path_color = PATH_COLORS[path_color_idx]
+            options.path_color = get_next_color(
+                options.path_color,
+                {options.wall_color, options.pattern_color},
+            )
             set_status_message(status, f"Path color: {options.path_color}")
             message = status["text"]
         elif key in ("a", "A"):

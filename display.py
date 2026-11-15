@@ -39,18 +39,29 @@ COLORS: dict[str, int] = {
     "orange": 208,
     "pink": 213,
 }
-WALL_COLORS: list[str] = ["white", "grey", "blue", "magenta", "cyan"]
-PATTERN_COLORS: list[str] = ["orange", "pink", "cyan", "white"]
-PATH_COLORS: list[str] = [
-    "yellow",
-    "white",
-    "grey",
-    "blue",
-    "magenta",
-    "cyan",
-    "orange",
-    "pink",
-]
+
+
+def get_next_color(
+    current_color: str,
+    used_colors: set[str] | list[str] | tuple[str, ...],
+    palette: list[str] | None = None,
+) -> str:
+    """Return the next color in the palette not currently in used_colors."""
+    if palette is None:
+        palette = list(COLORS.keys())
+    if not palette:
+        return current_color
+
+    used = set(used_colors)
+    start_idx = (
+        palette.index(current_color) if current_color in palette else -1
+    )
+    for step in range(1, len(palette) + 1):
+        candidate = palette[(start_idx + step) % len(palette)]
+        if candidate not in used:
+            return candidate
+    return current_color
+
 
 # Fixed colours of the rest of the elements.
 PATH_COLOR = 226  # yellow
