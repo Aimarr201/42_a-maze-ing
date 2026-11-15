@@ -11,19 +11,19 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from display import (
+    COLORS,
     ENTRY,
     EXIT,
     FLOOR,
     PATH,
     PATTERN,
-    PATTERN_COLORS,
     PLAIN_SYMBOLS,
     WALL,
-    WALL_COLORS,
     RenderOptions,
     animate_generation,
     build_canvas,
     display_frame,
+    get_next_color,
     render_canvas,
     render_maze,
     supports_color,
@@ -211,8 +211,49 @@ def test_interactive_loop_menu_interactions(tmp_path: Path) -> None:
                     interactive_loop(maze, options=options)
 
     assert options.show_path is True
-    assert options.wall_color == WALL_COLORS[1]
-    assert options.pattern_color == PATTERN_COLORS[1]
+    assert options.wall_color == "grey"
+    assert options.pattern_color == "pink"
+
+
+def test_get_next_color_advances_and_skips_used() -> None:
+    """get_next_color advances to next palette color and skips used ones."""
+    assert len(COLORS) > 0
+    # If next is grey, but grey is used, it should pick blue
+    next_col = get_next_color("white", used_colors={"grey"})
+    assert next_col == "blue"
+
+    # Wraparound at end of list
+    next_col = get_next_color("pink", used_colors=set())
+    assert next_col == "yellow"
+
+    # Wraparound skipping used colors
+    next_col = get_next_color("pink", used_colors={"yellow", "white"})
+    assert next_col == "grey"
+
+
+def test_interactive_loop_color_cycling_no_conflict(tmp_path: Path) -> None:
+    """Changing colors cycles through COLORS without sharing colors."""
+    maze = make_test_maze(width=6, height=6)
+    maze.output_file = str(tmp_path / "color_conflict_test.txt")
+    options = RenderOptions(
+        wall_color="yellow",
+        pattern_color="white",
+        path_color="grey",
+        use_color=False,
+    )
+
+    # Press '3' to change wall color.
+    # Next in list are 'white' and 'grey' (both used). It should pick 'blue'.
+    inputs = ["3", "6"]
+    with patch("menu._read_key", side_effect=inputs):
+        with patch.object(sys.stdin, "isatty", return_value=True):
+            with patch.object(sys.stdout, "isatty", return_value=True):
+                with patch("sys.stdout.write"):
+                    interactive_loop(maze, options=options)
+
+    assert options.wall_color == "blue"
+    used = {options.wall_color, options.pattern_color, options.path_color}
+    assert len(used) == 3
 
 
 def test_interactive_loop_shows_generate_initially(tmp_path: Path) -> None:
