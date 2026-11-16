@@ -74,7 +74,7 @@ def pick_menu(is_generated: bool, animate: bool, show_path: bool) -> str:
     label = "New maze" if is_generated else "Generate"
     return (
         f"[1] {label}  [2] {action}  [3] Wall colour  "
-        f"[4] 42 colour  [5] Path colour  [a] Animation {state}  [6] Quit"
+        f"[4] 42 colour  [5] Path colour  [6] Animation {state}  [7] Quit"
     )
 
 
@@ -109,14 +109,7 @@ def interactive_loop(
         initial_path: Precomputed path string.
         is_generated: Whether the maze has already been generated.
     """
-    if options is None:
-        options = RenderOptions(
-            show_path=False,
-            wall_color="white",
-            pattern_color="orange",
-            path_color="yellow",
-            use_color=supports_color(),
-        )
+
 
     if not sys.stdin.isatty():
         if not is_generated:
@@ -156,7 +149,7 @@ def interactive_loop(
         if key.startswith("\x1b"):
             continue
 
-        if key in ("1", "n", "N", "g", "G"):
+        if key in ("1"):
             if is_generated:
                 maze.seed = None
 
@@ -175,7 +168,7 @@ def interactive_loop(
             menu = pick_menu(is_generated, animate, options.show_path)
             set_status_message(status, "Maze generated!")
             message = status["text"]
-        elif key in ("2", "p", "P"):
+        elif key in ("2"):
             if not is_generated:
                 set_status_message(status, "Please generate the maze first [1]!")
                 message = status["text"]
@@ -185,7 +178,7 @@ def interactive_loop(
                 status_text = "ON" if options.show_path else "OFF"
                 set_status_message(status, f"Path: {status_text}")
                 message = status["text"]
-        elif key in ("3", "w", "W", "c", "C"):
+        elif key in ("3"):
             options.wall_color = get_next_color(
                 options.wall_color,
                 {options.pattern_color, options.path_color},
@@ -199,18 +192,18 @@ def interactive_loop(
             )
             set_status_message(status, f"42 color: {options.pattern_color}")
             message = status["text"]
-        elif key in ("5", "t", "T"):
+        elif key in ("5"):
             options.path_color = get_next_color(
                 options.path_color,
                 {options.wall_color, options.pattern_color},
             )
             set_status_message(status, f"Path color: {options.path_color}")
             message = status["text"]
-        elif key in ("a", "A"):
+        elif key in ("6"):
             animate = not animate
             status_text = "ON" if animate else "OFF"
             menu = pick_menu(is_generated, animate, options.show_path)
             set_status_message(status, f"Animation: {status_text}")
             message = status["text"]
-        elif key in ("6", "q", "Q", "\x03", "\x04", "\033"):
+        elif key in ("7", "\x03", "\x04", "\033"):
             break
