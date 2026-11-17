@@ -84,3 +84,13 @@ def keeps_maze_connected(width: int, height: int, blocked: set[Coord]) -> bool:
                 seen.add(neighbor)
                 queue.append(neighbor)
     return len(seen) == free_total
+
+
+def apply_pattern_42(width: int, height: int) -> set[Coord] | None:
+    """Build the pattern and reject it immediately if it disconnects the maze."""
+    blocked = pattern_42_cells(width, height)
+    if blocked is None:
+        return None
+    if not keeps_maze_connected(width, height, blocked):
+        return None
+    return blocked

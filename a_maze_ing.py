@@ -1,7 +1,11 @@
 
 import sys
 
-from mazegen.maze import Maze, DataValidationError
+from display import RenderOptions, supports_color
+from menu import interactive_loop
+from mazegen.errors import DataValidationError, GenerationError
+from mazegen.maze import Maze
+from mazegen.pattern import apply_pattern_42
 
 
 def parse_config(configfile_path: str) -> dict[str, str]:
@@ -36,12 +40,7 @@ def parse_config(configfile_path: str) -> dict[str, str]:
 
 
 def build_maze(config: dict[str, str]) -> Maze:
-    """Convierte el dict de strings del config en una instancia de Maze.
-
-    Como se inicializa desde `main`, todos los campos necesarios deben venir
-    definidos en el archivo de configuración; si faltan, se reportan como errores
-    de validación con mensajes claros.
-    """
+    """Convierte el dict de strings del config en una instancia de Maze."""
     required_fields = {
         "WIDTH": "Width",
         "HEIGHT": "Height",
@@ -58,6 +57,11 @@ def build_maze(config: dict[str, str]) -> Maze:
     if missing:
         raise DataValidationError(missing)
 
+    raw_seed = config.get("SEED")
+    seed: int | None = None
+    if raw_seed is not None and raw_seed.strip() != "":
+        seed = int(raw_seed)
+
     raw_perfect = config.get("PERFECT")
     if raw_perfect is None:
         perfect_value = "true"
@@ -73,11 +77,11 @@ def build_maze(config: dict[str, str]) -> Maze:
         exit=tuple(int(x) for x in config["EXIT"].split(",")),
         output_file=config["OUTPUT_FILE"],
         perfect=perfect_value in ("true", "1", "yes"),
+        seed=seed,
     )
 
 
 def main() -> None:
-
     if len(sys.argv) != 2:
         print("Usage: python3 a_maze_ing.py <config_file>")
         sys.exit(1)
@@ -85,10 +89,22 @@ def main() -> None:
     try:
         config = parse_config(sys.argv[1])
         maze = build_maze(config)
+
+        pattern_cells = apply_pattern_42(maze.width, maze.height)
+        if pattern_cells is not None:
+            maze.pattern_cells = pattern_cells
+        else:
+            print(
+                "Pattern 42 cannot be placed in this maze size or would "
+                "disconnect it; generating without it."
+            )
+
+        options = RenderOptions(use_color=supports_color())
+        interactive_loop(maze, options=options)
     except (FileNotFoundError, PermissionError, ValueError) as e:
         print(e)
         sys.exit(1)
-    except DataValidationError as e:
+    except (DataValidationError, GenerationError) as e:
         print(e)
         sys.exit(1)
 
