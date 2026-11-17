@@ -201,8 +201,8 @@ def test_interactive_loop_menu_interactions(tmp_path: Path) -> None:
         use_color=False,
     )
 
-    # Sequence: '1' (generate), '2' (toggle path), '3' (cycle wall), '4' (cycle 42), '6' (quit)
-    inputs = ["1", "2", "3", "4", "6"]
+    # Sequence: '1' (generate), '2' (toggle path), '3' (cycle wall), '4' (cycle 42), '7' (quit)
+    inputs = ["1", "2", "3", "4", "7"]
 
     with patch("menu._read_key", side_effect=inputs):
         with patch.object(sys.stdin, "isatty", return_value=True):
@@ -244,7 +244,7 @@ def test_interactive_loop_color_cycling_no_conflict(tmp_path: Path) -> None:
 
     # Press '3' to change wall color.
     # Next in list are 'white' and 'grey' (both used). It should pick 'blue'.
-    inputs = ["3", "6"]
+    inputs = ["3", "7"]
     with patch("menu._read_key", side_effect=inputs):
         with patch.object(sys.stdin, "isatty", return_value=True):
             with patch.object(sys.stdout, "isatty", return_value=True):
@@ -272,15 +272,69 @@ def test_interactive_loop_shows_generate_initially(tmp_path: Path) -> None:
     def mock_display_frame(m: Maze, opt: RenderOptions, path: str = "", message: str = "", menu: str = "") -> None:
         captured.append(menu)
 
-    # First frame shows menu, then '1' generates, next frame shows new menu, then '6' quits
+    # First frame shows menu, then '1' generates, next frame shows new menu, then '7' quits
     with patch("menu.display_frame", side_effect=mock_display_frame):
-        with patch("menu._read_key", side_effect=["1", "6"]):
+        with patch("menu._read_key", side_effect=["1", "7"]):
             with patch.object(sys.stdin, "isatty", return_value=True):
                 with patch.object(sys.stdout, "isatty", return_value=False):
                     interactive_loop(maze, options=options)
 
     assert "[1] Generate" in captured[0]
     assert "[1] New maze" in captured[1]
+
+
+def test_interactive_loop_status_message_when_pattern_cannot_be_placed(tmp_path: Path) -> None:
+    """When pattern cannot fit, message indicates maze generated and pattern omitted."""
+    maze = Maze(
+        width=6,
+        height=6,
+        entry=(0, 0),
+        exit=(5, 5),
+        output_file=str(tmp_path / "small_maze.txt"),
+        perfect=True,
+    )
+    options = RenderOptions(use_color=False)
+    captured_messages: list[str] = []
+
+    def mock_display_frame(m: Maze, opt: RenderOptions, path: str = "", message: str = "", menu: str = "") -> None:
+        captured_messages.append(message)
+
+    with patch("menu.display_frame", side_effect=mock_display_frame):
+        with patch("menu._read_key", side_effect=["1", "7"]):
+            with patch.object(sys.stdin, "isatty", return_value=True):
+                with patch.object(sys.stdout, "isatty", return_value=False):
+                    interactive_loop(maze, options=options)
+
+    # Frame 0 is initial blank message, Frame 1 is after '1' generate
+    assert len(captured_messages) >= 2
+    assert "Maze generated!" in captured_messages[1]
+    assert "Pattern '42' cannot be placed" in captured_messages[1]
+
+
+def test_interactive_loop_status_message_when_pattern_placed(tmp_path: Path) -> None:
+    """When pattern fits, status message simply says 'Maze generated!'."""
+    maze = Maze(
+        width=15,
+        height=15,
+        entry=(0, 0),
+        exit=(14, 14),
+        output_file=str(tmp_path / "large_maze.txt"),
+        perfect=True,
+    )
+    options = RenderOptions(use_color=False)
+    captured_messages: list[str] = []
+
+    def mock_display_frame(m: Maze, opt: RenderOptions, path: str = "", message: str = "", menu: str = "") -> None:
+        captured_messages.append(message)
+
+    with patch("menu.display_frame", side_effect=mock_display_frame):
+        with patch("menu._read_key", side_effect=["1", "7"]):
+            with patch.object(sys.stdin, "isatty", return_value=True):
+                with patch.object(sys.stdout, "isatty", return_value=False):
+                    interactive_loop(maze, options=options)
+
+    assert len(captured_messages) >= 2
+    assert captured_messages[1] == "Maze generated!"
 
 
 @pytest.fixture
