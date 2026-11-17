@@ -3,6 +3,7 @@ UV = uv
 PYTHON = $(UV) run python
 MAIN = a_maze_ing.py
 CONFIG = config.txt
+FILES = $(shell git ls-files -co --exclude-standard '*.py')
 
 
 all: help
@@ -24,13 +25,13 @@ debug: install
 
 
 lint: install
-	$(UV) run flake8 .
-	$(UV) run mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
+	$(UV) run flake8 $(FILES)
+	$(UV) run mypy $(FILES) --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
 
 
 lint-strict: install
-	$(UV) run flake8 .
-	$(UV) run mypy . --strict
+	$(UV) run flake8 $(FILES)
+	$(UV) run mypy $(FILES) --strict
 
 
 test: install
@@ -50,16 +51,16 @@ re: fclean run
 
 
 help:
-	@echo "Comandos disponibles:"
-	@echo "  make run         - Ejecuta el programa"
-	@echo "  make install     - Crea venv e instala dependencias"
-	@echo "  make build       - Genera los paquetes .whl/.tar.gz"
-	@echo "  make debug       - Ejecuta con debugger"
-	@echo "  make test        - Ejecuta los tests"
-	@echo "  make lint        - Pasa flake8 y mypy"
-	@echo "  make lint-strict - Pasa flake8 y mypy en modo --strict"
-	@echo "  make clean       - Elimina cachés"
-	@echo "  make fclean      - Elimina cachés y el entorno virtual"
-	@echo "  make re          - Limpieza total y ejecución desde cero"
+	@echo "Available commands:"
+	@echo "  make run         - Runs the program"
+	@echo "  make install     - Creates venv and installs dependencies"
+	@echo "  make build       - Generates .whl/.tar.gz packages"
+	@echo "  make debug       - Runs with debugger"
+	@echo "  make test        - Runs the tests"
+	@echo "  make lint        - Runs flake8 and mypy"
+	@echo "  make lint-strict - Runs flake8 and mypy in --strict mode"
+	@echo "  make clean       - Removes caches"
+	@echo "  make fclean      - Removes caches and the virtual environment"
+	@echo "  make re          - Full clean and run from scratch"
 
 .PHONY: all install build run debug test lint lint-strict clean fclean re help
