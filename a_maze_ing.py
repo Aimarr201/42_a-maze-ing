@@ -69,8 +69,7 @@ def build_maze(config: dict[str, str]) -> Maze:
     if perfect_value == "":
         perfect_value = "true"
 
-    entry_raw = [int(x) for x in config["ENTRY"].split(",")]
-    exit_raw = [int(x) for x in config["EXIT"].split(",")]
+    algorithm = config.get("ALGORITHM", "backtracker").strip().lower()
 
     return Maze(
         width=int(config["WIDTH"]),
@@ -79,6 +78,7 @@ def build_maze(config: dict[str, str]) -> Maze:
         exit=(exit_raw[0], exit_raw[1]),
         output_file=config["OUTPUT_FILE"],
         perfect=perfect_value in ("true", "1", "yes"),
+        algorithm=algorithm,
         seed=seed,
     )
 
