@@ -3,6 +3,7 @@ UV = uv
 PYTHON = $(UV) run python
 MAIN = a_maze_ing.py
 CONFIG = config.txt
+FILES = $(shell git ls-files -co --exclude-standard '*.py')
 
 
 all: help
@@ -24,13 +25,13 @@ debug: install
 
 
 lint: install
-	$(UV) run flake8 .
-	$(UV) run mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
+	$(UV) run flake8 $(FILES)
+	$(UV) run mypy $(FILES) --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
 
 
 lint-strict: install
-	$(UV) run flake8 .
-	$(UV) run mypy . --strict
+	$(UV) run flake8 $(FILES)
+	$(UV) run mypy $(FILES) --strict
 
 
 test: install
