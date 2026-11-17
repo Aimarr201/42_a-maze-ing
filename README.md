@@ -80,5 +80,28 @@ generate(maze)
 
 ## Recursos y Uso de IA
 
+**Algoritmos**
+
+- https://aryanab.medium.com/maze-generation-recursive-backtracking-5981bc5cc766
+- https://weblog.jamisbuck.org/2010/12/27/maze-generation-recursive-backtracking
+
+**Uso de IA**.
+
+Durante el desarrollo del proyecto, se emplearon herramientas de Inteligencia Artificial de forma complementaria y bajo estricta supervisión para optimizar el flujo de trabajo:
+
+- **Clarificación de ideas y conceptos:** Resolución de dudas teóricas sobre la gestión de bits en la codificación hexadecimal de muros y la validación de restricciones estructurales (perfect mazes frente a tableros jugables estilo Pac-Man).
+
+- **Estructuración y documentación:** Apoyo en el diseño de la arquitectura modular del paquete mazegen, organización lógica del código y redacción técnica de la documentación y los comentarios (docstrings siguiendo estándares PEP 257).
+
 
 ## Características Avanzadas y Bonus
+
+### 1. Tablero Trenzado (Braided Maze) sin Callejones sin Salida
+
+- **Descripción:** Implementación avanzada para el modo no perfecto (PERFECT=False), permitiendo generar laberintos completamente trenzados donde se eliminan por completo los callejones sin salida (dead-ends = 0), tal como contempla la opcionalidad del subject.
+- **Utilidad:** Diseñado específicamente para ofrecer una experiencia de juego fluida tipo Pac-Man, garantizando que un jugador perseguido jamás quede atrapado en una vía muerta sin escapatoria y validado mediante el analizador oficial con --max-dead-ends 0.
+
+
+### 2. Visualización Interactiva y Animaciones en Tiempo Real
+- **Descripción:** Gracias a los módulos display.py y menu.py, la aplicación ofrece una interfaz visual interactiva (tanto en formato ASCII para terminal como mediante MiniLibX) que permite animar paso a paso la generación del laberinto y el trazado de la solución con BFS/A*.
+- **Utilidad:** Ofrece interactividad en tiempo real para regenerar tableros, alternar la visualización del camino más corto, modificar colores de muros e identificar de forma visual las áreas del patrón "42".
