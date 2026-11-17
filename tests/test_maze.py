@@ -36,7 +36,7 @@ def test_generated_nonperfect_maze_has_a_valid_layout() -> None:
 
 
 def test_generated_maze_with_pattern_has_a_valid_layout() -> None:
-    pattern_cells = pattern_42_cells(10, 10)
+    pattern_cells = pattern_42_cells(Maze.model_construct(width=10, height=10))
     assert pattern_cells is not None
 
     maze = make_generated_maze(pattern_cells=pattern_cells)
@@ -45,7 +45,7 @@ def test_generated_maze_with_pattern_has_a_valid_layout() -> None:
 
 
 def test_generated_nonperfect_maze_with_pattern_has_a_valid_layout() -> None:
-    pattern_cells = pattern_42_cells(10, 10)
+    pattern_cells = pattern_42_cells(Maze.model_construct(width=10, height=10))
     assert pattern_cells is not None
 
     maze = make_generated_maze(perfect=False, pattern_cells=pattern_cells)
@@ -102,7 +102,7 @@ def test_layout_rejects_a_disconnected_cell() -> None:
 
 
 def test_layout_rejects_a_pattern_cell_that_is_not_closed() -> None:
-    pattern_cells = pattern_42_cells(10, 10)
+    pattern_cells = pattern_42_cells(Maze.model_construct(width=10, height=10))
     assert pattern_cells is not None
     maze = make_generated_maze(pattern_cells=pattern_cells)
     pattern_cell = next(iter(pattern_cells))
