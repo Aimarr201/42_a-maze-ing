@@ -93,6 +93,32 @@ def _backtracker(maze: Maze, rng: random.Random) -> Iterator[Step]:
         yield Step("carve", current, nxt)
 
 
+def _prim(maze: Maze, rng: random.Random) -> Iterator[Step]:
+    """Carve a perfect maze with randomized Prim's algorithm."""
+    visited: set[Coord] = set(maze.pattern_cells)
+    visited.add(maze.entry)
+    frontier: list[tuple[Coord, str, Coord]] = [
+        (maze.entry, direction, other)
+        for direction, other in maze.neighbors(maze.entry)
+        if other not in visited
+    ]
+
+    while frontier:
+        index = rng.randrange(len(frontier))
+        current, direction, nxt = frontier.pop(index)
+        if nxt in visited:
+            continue
+
+        maze.remove_wall(current, direction)
+        visited.add(nxt)
+        yield Step("carve", current, nxt)
+        frontier.extend(
+            (nxt, next_direction, other)
+            for next_direction, other in maze.neighbors(nxt)
+            if other not in visited
+        )
+
+
 def _opens_big_area(maze: Maze, coord: Coord, direction: str) -> bool:
     """Tell if the opened wall between coord and its neighbour leaves a
     fully open 2x2 block (a wide area, not a corridor)."""
@@ -233,7 +259,14 @@ def generate_steps(
             [ALL_WALLS] * maze.width for _ in range(maze.height)
         ]
 
-        yield from _backtracker(maze, rng)
+        if maze.algorithm == "backtracker":
+            yield from _backtracker(maze, rng)
+        elif maze.algorithm == "prim":
+            yield from _prim(maze, rng)
+        else:
+            raise GenerationError(
+                f"Unknown maze generation algorithm: {maze.algorithm!r}"
+            )
 
         if not maze.perfect:
             yield from _add_loops(maze, rng, loop_ratio)

@@ -83,6 +83,7 @@ class Maze(BaseModel):
     pattern_cells: set[Coord] = Field(default_factory=set)
     seed: int | None = None
     perfect: bool = True
+    algorithm: str = "backtracker"
     output_file: str
 
     @model_validator(mode="after")
@@ -103,6 +104,12 @@ class Maze(BaseModel):
 
         if self.entry == self.exit:
             errors.append("Entry and exit coordinates cannot be the same.")
+
+        if self.algorithm not in {"backtracker", "prim"}:
+            errors.append(
+                "Algorithm must be 'backtracker' or 'prim' "
+                f"(got {self.algorithm!r})."
+            )
 
         self.cells = [[ALL_WALLS for _ in range(self.width)] for _ in range(self.height)]
 
