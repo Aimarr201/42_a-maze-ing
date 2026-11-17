@@ -83,7 +83,6 @@ def test_path_to_cells_rejects_crossing_a_wall() -> None:
         path_to_cells(maze, "E")
 
 
-
 def test_solve_maze_returns_the_empty_path_when_entry_is_exit() -> None:
     maze = Maze.model_construct(
         width=5,

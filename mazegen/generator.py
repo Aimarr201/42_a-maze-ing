@@ -8,7 +8,7 @@ the whole generator at once.
 Usage (animated):
 
     for step in generate_steps(maze):
-        draw(maze, step)      # maze is already updated here
+        draw(maze, step)
         time.sleep(0.02)
 
 Usage (instant):
@@ -69,8 +69,8 @@ def _unvisited_neighbors(
 
 
 def _backtracker(maze: Maze, rng: random.Random) -> Iterator[Step]:
-    """Carve a perfect maze (spanning tree) starting from the entry."""
-    # Pattern cells ("42") count as visited, so they are never opened.
+    """Carve a perfect maze (spanning tree) starting from the entry.
+    Pattern cells ("42") count as visited, so they are never opened."""
     visited: set[Coord] = set(maze.pattern_cells)
     start = maze.entry
     visited.add(start)
@@ -98,7 +98,6 @@ def _opens_big_area(maze: Maze, coord: Coord, direction: str) -> bool:
     fully open 2x2 block (a wide area, not a corridor)."""
     x, y = coord
     if direction in ("E", "W"):
-        # horizontal edge: blocks above and below it
         left = x if direction == "E" else x - 1
         origins = [(left, y - 1), (left, y)]
     else:
@@ -106,7 +105,8 @@ def _opens_big_area(maze: Maze, coord: Coord, direction: str) -> bool:
         origins = [(x - 1, top), (x, top)]
 
     for ox, oy in origins:
-        if not (0 <= ox and ox + 1 < maze.width and 0 <= oy and oy + 1 < maze.height):
+        if not (0 <= ox and ox + 1 < maze.width
+                and 0 <= oy and oy + 1 < maze.height):
             continue
         if (
             not maze.has_wall((ox, oy), "E")
@@ -126,7 +126,7 @@ def _add_loops(maze: Maze, rng: random.Random, ratio: float) -> Iterator[Step]:
             coord = (x, y)
             if coord in maze.pattern_cells:
                 continue
-            for direction in ("E", "S"):  # each wall only once
+            for direction in ("E", "S"):
                 other = maze.neighbor(coord, direction)
                 if (
                     maze.in_bounds(other)
@@ -141,7 +141,7 @@ def _add_loops(maze: Maze, rng: random.Random, ratio: float) -> Iterator[Step]:
     for coord, direction, other in candidates[:amount]:
         maze.remove_wall(coord, direction)
         if _opens_big_area(maze, coord, direction):
-            maze.add_wall(coord, direction)  # undo, would be too wide
+            maze.add_wall(coord, direction)
             continue
         yield Step("extra", coord, other)
 
@@ -171,10 +171,11 @@ def _limit_walls(maze: Maze, rng: random.Random) -> Iterator[Step]:
             options = [
                 (direction, other)
                 for direction, other in maze.neighbors(coord)
-                if other not in maze.pattern_cells and maze.has_wall(coord, direction)
+                if other not in maze.pattern_cells
+                and maze.has_wall(coord, direction)
             ]
             if not options:
-                break  # nothing can be opened (surrounded by border/pattern)
+                break
 
             rng.shuffle(options)
 
@@ -196,7 +197,7 @@ def _limit_walls(maze: Maze, rng: random.Random) -> Iterator[Step]:
                 chosen = (direction, other)
                 break
 
-            if chosen is None:  # relax the 2x2 rule, walls limit is mandatory
+            if chosen is None:
                 direction, other = options[0]
                 maze.remove_wall(coord, direction)
                 chosen = (direction, other)

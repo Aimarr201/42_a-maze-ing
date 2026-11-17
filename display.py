@@ -28,7 +28,6 @@ ENTRY = "entry"
 EXIT = "exit"
 PATTERN = "pattern"
 
-# Colour name -> 256-colour code, used as background colour.
 COLORS: dict[str, int] = {
     "yellow": 226,
     "white": 255,
@@ -63,12 +62,10 @@ def get_next_color(
     return current_color
 
 
-# Fixed colours of the rest of the elements.
-PATH_COLOR = 226  # yellow
-ENTRY_COLOR = 40  # green
-EXIT_COLOR = 196  # red
+PATH_COLOR = 226
+ENTRY_COLOR = 40
+EXIT_COLOR = 196
 
-# What is drawn when the terminal has no colours (two characters each).
 PLAIN_SYMBOLS: dict[str, str] = {
     WALL: "##",
     FLOOR: "  ",
@@ -167,7 +164,7 @@ def _draw_path(canvas: list[list[str]], maze: Maze, path: str) -> None:
     cells = path_to_cells(maze, path)
     for (ax, ay), (bx, by) in zip(cells, cells[1:]):
         canvas[2 * ay + 1][2 * ax + 1] = PATH
-        canvas[ay + by + 1][ax + bx + 1] = PATH  # the opening in between
+        canvas[ay + by + 1][ax + bx + 1] = PATH
         canvas[2 * by + 1][2 * bx + 1] = PATH
 
 
@@ -191,7 +188,7 @@ def _paint(kind: str, options: RenderOptions) -> str:
     if not options.use_color:
         return PLAIN_SYMBOLS.get(kind, "  ")
     code = _color_code(kind, options)
-    if code < 0:  # floor: no colour
+    if code < 0:
         return "  "
     return f"\033[48;5;{code}m  {RESET}"
 

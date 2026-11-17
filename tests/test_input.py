@@ -1,23 +1,23 @@
 import builtins
 import importlib.util
-import sys
 from pathlib import Path
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+import sys
 
 import pytest
 from pydantic import ValidationError
 
 from mazegen.errors import DataValidationError
-from mazegen.maze import ALL_WALLS, Maze
 from mazegen.generator import generate
-
+from mazegen.maze import ALL_WALLS, Maze
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 APP_MODULE_PATH = PROJECT_ROOT / "a_maze_ing.py"
-APP_SPEC = importlib.util.spec_from_file_location("a_maze_ing", APP_MODULE_PATH)
+APP_SPEC = importlib.util.spec_from_file_location(
+    "a_maze_ing", APP_MODULE_PATH
+)
 if APP_SPEC is None or APP_SPEC.loader is None:
     raise ImportError(f"Cannot load application module from {APP_MODULE_PATH}")
 APP_MODULE = importlib.util.module_from_spec(APP_SPEC)
@@ -309,7 +309,9 @@ def test_build_maze_rejects_parent_traversal_in_output_paths(
 ) -> None:
     config = {**VALID_CONFIG, "OUTPUT_FILE": filename}
 
-    with pytest.raises(DataValidationError, match="parent|traversal|relative|path"):
+    with pytest.raises(
+        DataValidationError, match="parent|traversal|relative|path"
+    ):
         build_maze(config)
 
 
@@ -330,12 +332,14 @@ def test_maze_initializes_every_cell_with_all_walls(tmp_path: Path) -> None:
 
 def test_maze_rejects_missing_required_model_fields() -> None:
     with pytest.raises(ValidationError):
-        Maze(
-            width=5,
-            height=5,
-            entry=(0, 0),
-            exit=(4, 4),
-            perfect=True,
+        Maze.model_validate(
+            {
+                "width": 5,
+                "height": 5,
+                "entry": (0, 0),
+                "exit": (4, 4),
+                "perfect": True,
+            }
         )
 
 

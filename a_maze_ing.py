@@ -5,14 +5,13 @@ from display import RenderOptions, supports_color
 from menu import interactive_loop
 from mazegen.errors import DataValidationError, GenerationError
 from mazegen.maze import Maze
-from mazegen.pattern import apply_pattern_42
 
 
-def parse_config(configfile_path: str) -> dict[str, str]:
+def parse_config(config_path: str) -> dict[str, str]:
     config: dict[str, str] = {}
 
     try:
-        with open(configfile_path, "r") as file:
+        with open(config_path, "r") as file:
             for line_number, line_content in enumerate(file, start=1):
                 line = line_content.partition('#')[0].strip()
 
@@ -30,11 +29,11 @@ def parse_config(configfile_path: str) -> dict[str, str]:
 
     except FileNotFoundError as error:
         raise FileNotFoundError(
-            f"Error: Configuration file '{configfile_path}' not found") from error
+            f"Error: Configuration file '{config_path}' not found") from error
     except PermissionError as error:
         raise PermissionError(
             f"Error: Permission denied reading configuration file "
-            f"'{configfile_path}'") from error
+            f"'{config_path}'") from error
 
     return config
 
@@ -70,11 +69,14 @@ def build_maze(config: dict[str, str]) -> Maze:
     if perfect_value == "":
         perfect_value = "true"
 
+    entry_raw = [int(x) for x in config["ENTRY"].split(",")]
+    exit_raw = [int(x) for x in config["EXIT"].split(",")]
+
     return Maze(
         width=int(config["WIDTH"]),
         height=int(config["HEIGHT"]),
-        entry=tuple(int(x) for x in config["ENTRY"].split(",")),
-        exit=tuple(int(x) for x in config["EXIT"].split(",")),
+        entry=(entry_raw[0], entry_raw[1]),
+        exit=(exit_raw[0], exit_raw[1]),
         output_file=config["OUTPUT_FILE"],
         perfect=perfect_value in ("true", "1", "yes"),
         seed=seed,
@@ -89,7 +91,6 @@ def main() -> None:
     try:
         config = parse_config(sys.argv[1])
         maze = build_maze(config)
-
 
         options = RenderOptions(use_color=supports_color())
         interactive_loop(maze, options=options)

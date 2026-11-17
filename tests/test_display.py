@@ -1,14 +1,11 @@
 """Unit tests for the display and visualization module."""
+from collections.abc import Iterator
 import io
-import sys
 from pathlib import Path
+import sys
 from unittest.mock import patch
 
 import pytest
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
 
 from display import (
     COLORS,
@@ -28,10 +25,10 @@ from display import (
     render_maze,
     supports_color,
 )
-from menu import interactive_loop
 from mazegen.generator import generate
 from mazegen.maze import Maze
 from mazegen.solver import solve_maze
+from menu import interactive_loop
 
 
 def make_test_maze(
@@ -77,7 +74,6 @@ def test_build_canvas_entry_and_exit() -> None:
 def test_build_canvas_draws_path() -> None:
     """Path letters should paint PATH cells on the canvas."""
     maze = make_test_maze(width=8, height=8, entry=(0, 0), exit=(1, 0))
-    # Open wall between (0, 0) and (1, 0)
     maze.remove_wall((0, 0), "E")
     canvas = build_canvas(maze, path="E")
 
@@ -92,7 +88,6 @@ def test_build_canvas_draws_pattern_cells() -> None:
 
     assert canvas[2 * 3 + 1][2 * 3 + 1] == PATTERN
     assert canvas[2 * 3 + 1][2 * 4 + 1] == PATTERN
-    # The wall between neighboring pattern cells is also filled as PATTERN
     assert canvas[2 * 3 + 1][2 * 3 + 2] == PATTERN
 
 
@@ -156,7 +151,6 @@ def test_animate_generation_completes_maze() -> None:
     with patch.object(sys.stdout, "isatty", return_value=False):
         animate_generation(maze, options)
 
-    # All cells should have visited/carved walls
     solution = solve_maze(maze)
     assert len(solution) > 0
 
@@ -201,7 +195,6 @@ def test_interactive_loop_menu_interactions(tmp_path: Path) -> None:
         use_color=False,
     )
 
-    # Sequence: '1' (generate), '2' (toggle path), '3' (cycle wall), '4' (cycle 42), '7' (quit)
     inputs = ["1", "2", "3", "4", "7"]
 
     with patch("menu._read_key", side_effect=inputs):
@@ -218,15 +211,12 @@ def test_interactive_loop_menu_interactions(tmp_path: Path) -> None:
 def test_get_next_color_advances_and_skips_used() -> None:
     """get_next_color advances to next palette color and skips used ones."""
     assert len(COLORS) > 0
-    # If next is grey, but grey is used, it should pick blue
     next_col = get_next_color("white", used_colors={"grey"})
     assert next_col == "blue"
 
-    # Wraparound at end of list
     next_col = get_next_color("pink", used_colors=set())
     assert next_col == "yellow"
 
-    # Wraparound skipping used colors
     next_col = get_next_color("pink", used_colors={"yellow", "white"})
     assert next_col == "grey"
 
@@ -242,8 +232,6 @@ def test_interactive_loop_color_cycling_no_conflict(tmp_path: Path) -> None:
         use_color=False,
     )
 
-    # Press '3' to change wall color.
-    # Next in list are 'white' and 'grey' (both used). It should pick 'blue'.
     inputs = ["3", "7"]
     with patch("menu._read_key", side_effect=inputs):
         with patch.object(sys.stdin, "isatty", return_value=True):
@@ -256,8 +244,10 @@ def test_interactive_loop_color_cycling_no_conflict(tmp_path: Path) -> None:
     assert len(used) == 3
 
 
-def test_interactive_loop_shows_generate_initially(tmp_path: Path) -> None:
-    """Menu should show '[1] Generate' on launch and '[1] New maze' once generated."""
+def test_interactive_loop_shows_generate_initially(
+    tmp_path: Path,
+) -> None:
+    """Menu shows '[1] Generate' on launch and '[1] New maze' later."""
     maze = Maze(
         width=6,
         height=6,
@@ -269,10 +259,15 @@ def test_interactive_loop_shows_generate_initially(tmp_path: Path) -> None:
     options = RenderOptions(use_color=False)
     captured: list[str] = []
 
-    def mock_display_frame(m: Maze, opt: RenderOptions, path: str = "", message: str = "", menu: str = "") -> None:
+    def mock_display_frame(
+        m: Maze,
+        opt: RenderOptions,
+        path: str = "",
+        message: str = "",
+        menu: str = "",
+    ) -> None:
         captured.append(menu)
 
-    # First frame shows menu, then '1' generates, next frame shows new menu, then '7' quits
     with patch("menu.display_frame", side_effect=mock_display_frame):
         with patch("menu._read_key", side_effect=["1", "7"]):
             with patch.object(sys.stdin, "isatty", return_value=True):
@@ -283,8 +278,10 @@ def test_interactive_loop_shows_generate_initially(tmp_path: Path) -> None:
     assert "[1] New maze" in captured[1]
 
 
-def test_interactive_loop_status_message_when_pattern_cannot_be_placed(tmp_path: Path) -> None:
-    """When pattern cannot fit, message indicates maze generated and pattern omitted."""
+def test_interactive_loop_status_message_when_pattern_omitted(
+    tmp_path: Path,
+) -> None:
+    """Indicate maze generated and pattern omitted when pattern cannot fit."""
     maze = Maze(
         width=6,
         height=6,
@@ -296,7 +293,13 @@ def test_interactive_loop_status_message_when_pattern_cannot_be_placed(tmp_path:
     options = RenderOptions(use_color=False)
     captured_messages: list[str] = []
 
-    def mock_display_frame(m: Maze, opt: RenderOptions, path: str = "", message: str = "", menu: str = "") -> None:
+    def mock_display_frame(
+        m: Maze,
+        opt: RenderOptions,
+        path: str = "",
+        message: str = "",
+        menu: str = "",
+    ) -> None:
         captured_messages.append(message)
 
     with patch("menu.display_frame", side_effect=mock_display_frame):
@@ -305,13 +308,14 @@ def test_interactive_loop_status_message_when_pattern_cannot_be_placed(tmp_path:
                 with patch.object(sys.stdout, "isatty", return_value=False):
                     interactive_loop(maze, options=options)
 
-    # Frame 0 is initial blank message, Frame 1 is after '1' generate
     assert len(captured_messages) >= 2
     assert "Maze generated!" in captured_messages[1]
     assert "Pattern '42' cannot be placed" in captured_messages[1]
 
 
-def test_interactive_loop_status_message_when_pattern_placed(tmp_path: Path) -> None:
+def test_interactive_loop_status_message_when_pattern_placed(
+    tmp_path: Path,
+) -> None:
     """When pattern fits, status message simply says 'Maze generated!'."""
     maze = Maze(
         width=15,
@@ -324,7 +328,13 @@ def test_interactive_loop_status_message_when_pattern_placed(tmp_path: Path) -> 
     options = RenderOptions(use_color=False)
     captured_messages: list[str] = []
 
-    def mock_display_frame(m: Maze, opt: RenderOptions, path: str = "", message: str = "", menu: str = "") -> None:
+    def mock_display_frame(
+        m: Maze,
+        opt: RenderOptions,
+        path: str = "",
+        message: str = "",
+        menu: str = "",
+    ) -> None:
         captured_messages.append(message)
 
     with patch("menu.display_frame", side_effect=mock_display_frame):
@@ -338,7 +348,7 @@ def test_interactive_loop_status_message_when_pattern_placed(tmp_path: Path) -> 
 
 
 @pytest.fixture
-def cleanup_output_file() -> None:
+def cleanup_output_file() -> Iterator[None]:
     """Remove the output file created by display tests after execution."""
     yield
     for path in Path(".").glob("test_display_maze.txt"):
@@ -354,6 +364,6 @@ def cleanup_output_file() -> None:
 
 
 @pytest.fixture(autouse=True)
-def cleanup_display_outputs(cleanup_output_file: None) -> None:
+def cleanup_display_outputs(cleanup_output_file: None) -> Iterator[None]:
     """Ensure display-related output files are deleted after each test."""
     yield
