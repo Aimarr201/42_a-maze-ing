@@ -5,3 +5,4 @@ ENTRY=1,1 # Entry coordinates
 EXIT=19,14 # Exit coordinates
 OUTPUT_FILE=maze.txt # Output filename
 PERFECT=True # Is the maze perfect?
+ALGORITHM=backtracker # backtracker or prim
