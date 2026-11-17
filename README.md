@@ -51,15 +51,32 @@ generate(maze)
 
 ## Gestión del Equipo y del Proyecto
 ### Roles de cada miembro
-    - amendibi
-    - luciamar
+- **amendibi:** Encargado del diseño e implementación del algoritmo de generación de laberintos (*Recursive Backtracker*), la estructura del generador, la detección y resolución de bugs, y el desarrollo de la batería de pruebas unitarias (tests) para garantizar la estabilidad y validez de los tableros.
+- **luciamar:** Encargada del desarrollo general de la arquitectura y flujo de la aplicación, la implementación del sistema de resolución (*solver* con BFS y A\*), y toda la parte visual (*display*) incluyendo las animaciones paso a paso de generación y resolución del laberinto..
 
 ### Planificación y evolución
 
+ - **Fase inicial de análisis y diseño conceptual:** El proyecto comenzó con una lectura comprensiva y detallada de todo el subject para entender los objetivos principales, las restricciones estructurales (como el patrón "42" y los límites de los pasillos) y los formatos de salida. En lugar de realizar una planificación rígida desde el primer minuto, fuimos analizando y debatiendo de forma abierta sobre cómo encarar la creación, validación y resolución de los laberintos según intuíamos que mejor encajaba.
+
+ - **División orgánica del trabajo:** A medida que avanzábamos, nos íbamos dividiendo las tareas de manera natural "según lo que nos pedía el cuerpo" y las fortalezas del momento, asegurando en todo momento una estrecha comunicación para mantener la coherencia y la integración fluida entre los módulos desarrollados por cada uno.
+
+- **Flujo de trabajo y control de versiones (Git):**  El desarrollo técnico se estructuró profesionalmente mediante Git. Cada miembro trabajó en ramas de características independientes (feature branches). Para integrar cualquier cambio a la rama principal (main), era obligatorio abrir una Pull Request (PR) que debía ser revisada, validada y aceptada exclusivamente por el otro miembro del equipo, garantizando así un control de calidad cruzado continuo.
+
+
 ### Qué funcionó bien y qué mejorar
+- **Qué funcionó bien:**
+  - **Flujo de trabajo en Git y revisión cruzada:** El sistema de ramas independientes y *Pull Requests* obligatorias revisadas por el otro miembro permitió detectar fallos de lógica y estilo antes de llegar a `main`, manteniendo el código limpio y estable en todo momento.
+  - **Separación modular del proyecto:** Desacoplar el paquete reutilizable `mazegen` de la interfaz visual y el parser facilitó enormemente el desarrollo paralelo y la escritura de tests unitarios sin pisarnos el trabajo.
+  - **Comunicación y adaptabilidad:** A pesar de avanzar de forma orgánica sin una hoja de ruta rígida, mantuvimos una comunicación constante para asegurar que todas las piezas encajaran con coherencia.
+
+- **Qué se podría mejorar:**
+  - **Mayor presencia física conjunta:** Coincidir más físicamente en el campus durante el desarrollo habría agilizado la resolución de bloqueos puntuales, la integración de la parte visual con el motor de generación y las sesiones de *pair programming* o depuración en directo.
+  - **Definición temprana de contratos e interfaces:** Acordar desde el primer día los formatos exactos de retorno entre módulos (por ejemplo, entre el generador paso a paso y el *display* animado) habría evitado tener que hacer pequeños ajustes de adaptación a mitad del proyecto.
+  - **Gestión de casos límite desde el inicio:** Incorporar antes las validaciones para evitar áreas abiertas superiores a 2x2 y las restricciones del patrón "42" habría reducido las refactorizaciones posteriores en el algoritmo de apertura de bucles.
 
 ### Herramientas específicas utilizadas
-
+- **Entorno y desarrollo:** Visual Studio Code (VSC), GitHub (control de versiones, ramas de características y revisión cruzada mediante *Pull Requests*) y Makefile.
+  - **Comunicación y apoyo:** Slack para la coordinación diaria, Google para documentación técnica y consulta de referencias, y **el poder de la comunicación directa y el aprendizaje entre pares (*peer-to-peer*)**, preguntando y debatiendo siempre que fue posible con otros estudiantes del campus para contrastar ideas y resolver bloqueos.
 
 ## Recursos y Uso de IA
 
