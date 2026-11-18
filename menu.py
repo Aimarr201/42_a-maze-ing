@@ -237,7 +237,7 @@ def interactive_loop(
         if key.startswith("\x1b"):
             continue
 
-        if key in ("1"):
+        if key == "1":
             if is_generated:
                 maze.seed = None
 
@@ -252,7 +252,8 @@ def interactive_loop(
                     status,
                     f"Maze generated! {PATTERN_WARNING}",
                 )
-        elif key in ("2"):
+
+        elif key == "2":
             if not is_generated:
                 set_status_message(
                     status, "Please generate the maze first [1]!"
@@ -261,27 +262,32 @@ def interactive_loop(
                 opts.show_path = not opts.show_path
                 status_text = "ON" if opts.show_path else "OFF"
                 set_status_message(status, f"Path: {status_text}")
-        elif key in ("3"):
+
+        elif key == "3":
             opts.wall_color = get_next_color(
                 opts.wall_color,
                 {opts.pattern_color, opts.path_color},
             )
             set_status_message(status, f"Wall color: {opts.wall_color}")
+
         elif key == "4":
             opts.pattern_color = get_next_color(
                 opts.pattern_color,
                 {opts.wall_color, opts.path_color},
             )
             set_status_message(status, f"42 color: {opts.pattern_color}")
-        elif key in ("5"):
+
+        elif key == "5":
             opts.path_color = get_next_color(
                 opts.path_color,
                 {opts.wall_color, opts.pattern_color},
             )
             set_status_message(status, f"Path color: {opts.path_color}")
-        elif key in ("6"):
+
+        elif key == "6":
             animate = not animate
             status_text = "ON" if animate else "OFF"
             set_status_message(status, f"Animation: {status_text}")
+
         elif key in ("7", "\x03", "\x04", "\033"):
             break
