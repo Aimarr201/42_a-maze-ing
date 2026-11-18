@@ -97,7 +97,7 @@ class RenderOptions:
         use_color: Use ANSI colours. If False, plain characters are used.
     """
 
-    show_path: bool = False
+    show_path: bool = True
     wall_color: str = "white"
     pattern_color: str = "orange"
     path_color: str = "yellow"

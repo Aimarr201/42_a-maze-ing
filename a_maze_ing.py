@@ -70,6 +70,8 @@ def build_maze(config: dict[str, str]) -> Maze:
     if perfect_value == "":
         perfect_value = "true"
 
+    algorithm = config.get("ALGORITHM", "backtracker").strip().lower()
+
     return Maze(
         width=int(config["WIDTH"]),
         height=int(config["HEIGHT"]),
@@ -77,6 +79,7 @@ def build_maze(config: dict[str, str]) -> Maze:
         exit=tuple(int(x) for x in config["EXIT"].split(",")),
         output_file=config["OUTPUT_FILE"],
         perfect=perfect_value in ("true", "1", "yes"),
+        algorithm=algorithm,
         seed=seed,
     )
 
@@ -90,14 +93,6 @@ def main() -> None:
         config = parse_config(sys.argv[1])
         maze = build_maze(config)
 
-        pattern_cells = apply_pattern_42(maze.width, maze.height)
-        if pattern_cells is not None:
-            maze.pattern_cells = pattern_cells
-        else:
-            print(
-                "Pattern 42 cannot be placed in this maze size or would "
-                "disconnect it; generating without it."
-            )
 
         options = RenderOptions(use_color=supports_color())
         interactive_loop(maze, options=options)

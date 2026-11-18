@@ -13,6 +13,7 @@ import time
 from mazegen.exporter import export_maze
 from mazegen.generator import generate
 from mazegen.maze import ALL_WALLS
+from mazegen.pattern import apply_pattern_42
 from mazegen.solver import solve_maze
 
 from display import (
@@ -92,6 +93,34 @@ def update_status_message(state: dict[str, str | float]) -> str:
     return str(state["text"])
 
 
+def _do_generate(
+    maze,
+    options: RenderOptions,
+    animate: bool,
+) -> bool:
+    """Reset cells, (re)apply the 42 pattern, and generate the maze.
+
+    Applies the pattern before generating so the generator can treat
+    those cells as permanently blocked.
+
+    Returns:
+        True if the pattern was applied, False otherwise.
+    """
+    maze.cells = [
+        [ALL_WALLS for _ in range(maze.width)] for _ in range(maze.height)
+    ]
+    maze.pattern_cells = set()
+
+    pattern_applied = apply_pattern_42(maze)
+
+    if sys.stdout.isatty() and animate:
+        animate_generation(maze, options)
+    else:
+        generate(maze)
+
+    return pattern_applied
+
+
 def interactive_loop(
     maze,
     options: RenderOptions | None = None,
@@ -113,6 +142,16 @@ def interactive_loop(
 
     if not sys.stdin.isatty():
         if not is_generated:
+            maze.cells = [
+                [ALL_WALLS for _ in range(maze.width)]
+                for _ in range(maze.height)
+            ]
+            maze.pattern_cells = set()
+            if not apply_pattern_42(maze):
+                sys.stderr.write(
+                    "Pattern '42' cannot be placed in this maze size; "
+                    "generating without it.\n"
+                )
             generate(maze)
             initial_path = solve_maze(maze)
             export_maze(maze, initial_path)
@@ -153,20 +192,20 @@ def interactive_loop(
             if is_generated:
                 maze.seed = None
 
-            if sys.stdout.isatty() and animate:
-                animate_generation(maze, options)
-            else:
-                maze.cells = [
-                    [ALL_WALLS for _ in range(maze.width)]
-                    for _ in range(maze.height)
-                ]
-                generate(maze)
+            pattern_applied = _do_generate(maze, options, animate)
 
             current_path = solve_maze(maze)
             export_maze(maze, current_path)
             is_generated = True
             menu = pick_menu(is_generated, animate, options.show_path)
-            set_status_message(status, "Maze generated!")
+            if pattern_applied:
+                set_status_message(status, "Maze generated!")
+            else:
+                set_status_message(
+                    status,
+                    "Maze generated! Pattern '42' cannot be placed in this "
+                    "maze size; generating without it.",
+                )
             message = status["text"]
         elif key in ("2"):
             if not is_generated:
