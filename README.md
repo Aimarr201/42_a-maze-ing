@@ -1,294 +1,262 @@
 *This project has been created as part of the 42 curriculum by amendibi, luciamar.*
 
-# A-Maze-ing
+# A-Maze-Ing
 
-## Description
+## Descripción
 
-A-Maze-ing es un generador, visualizador y solucionador de laberintos escrito en
-Python. El proyecto genera una cuadrícula conectada a partir de un archivo de
-configuración, dibuja el patrón `42`, exporta el laberinto en el formato
-hexadecimal pedido por 42 y calcula un camino entre la entrada y la salida.
+**A-Maze-Ing** es un generador de laberintos escrito en Python, con visualización interactiva en terminal. El proyecto aplica conceptos de teoría de grafos, aleatoriedad reproducible y empaquetado de código reutilizable.
 
-Los objetivos principales son:
+A partir de un fichero de configuración, el programa:
 
-- generar laberintos perfectos (`PERFECT=True`) y laberintos con bucles
-  (`PERFECT=False`);
-- mantener las restricciones del proyecto: bordes cerrados, paredes simétricas,
-  conectividad y ausencia de áreas abiertas demasiado grandes;
-- mostrar el resultado en una interfaz de terminal interactiva;
-- separar el motor reutilizable `mazegen` de la interfaz y del CLI;
-- ofrecer tests, tipado, linting y un paquete distribuible.
+- Genera un laberinto **perfecto** (un único camino entre entrada y salida, sin bucles) o **no perfecto** (modo Pac-Man: conectado, con bucles y sin callejones sin salida).
+- Dibuja el patrón **"42"** con celdas completamente cerradas.
+- Calcula el camino más corto de la entrada a la salida.
+- Exporta el resultado en un formato hexadecimal validable por herramientas externas.
+- Permite interactuar con el laberinto desde el teclado: regenerarlo, mostrar u ocultar la solución, cambiar colores y activar o desactivar la animación.
 
-## Instructions
+El motor de generación vive en un paquete independiente, `mazegen`, desacoplado de la interfaz y reutilizable mediante `pip`.
 
-### Requisitos
+## Instrucciones
 
-- Python 3.10 o posterior;
-- [uv](https://docs.astral.sh/uv/) para crear el entorno y sincronizar las
-  dependencias;
-- `make` (en Windows se puede usar Git Bash o WSL para ejecutar el Makefile).
+### Requisitos previos
 
-### Instalación y comandos del Makefile
+- Python 3.10 o superior.
+- [`uv`](https://docs.astral.sh/uv/) como gestor de entorno y dependencias (usado por el Makefile).
+- Dependencia de ejecución: `pydantic`.
 
-Desde la raíz del repositorio:
+### Makefile
 
-```bash
-make install       # crea .venv y sincroniza dependencias con uv
-make run           # instala dependencias y ejecuta el CLI con config.txt
-make test          # ejecuta pytest
-make lint          # ejecuta flake8 y mypy
-make lint-strict   # ejecuta las comprobaciones estrictas
-make build         # crea el wheel y el sdist del paquete mazegen
-make debug         # ejecuta el programa con pdb
-make clean         # elimina artefactos y cachés
-make fclean        # clean y eliminación de .venv
-```
+| Regla | Qué hace |
+| --- | --- |
+| `make install` | Crea el entorno virtual e instala las dependencias. |
+| `make run` | Ejecuta `a_maze_ing.py` con `config.txt`. |
+| `make debug` | Ejecuta el programa con el depurador `pdb`. |
+| `make build` | Genera el paquete `mazegen-*.whl` y lo copia a la raíz del repositorio. |
+| `make test` | Lanza la batería de tests con `pytest`. |
+| `make lint` | Ejecuta `flake8` y `mypy` con las opciones del subject. |
+| `make lint-strict` | Ejecuta `flake8` y `mypy --strict`. |
+| `make clean` | Elimina cachés y artefactos temporales. |
+| `make fclean` | Como `clean`, y además elimina el entorno virtual. |
+| `make re` | Limpieza completa y ejecución desde cero. |
 
-También se puede ejecutar el programa sin el Makefile:
+### Ejecución
 
 ```bash
-uv sync
-uv run python a_maze_ing.py config.txt
+python3 a_maze_ing.py config.txt
 ```
 
-El CLI acepta exactamente un argumento: la ruta del archivo de configuración.
-En una terminal interactiva se puede:
+o, con el entorno gestionado por `uv`:
+
+```bash
+make run
+```
+
+### Controles de la interfaz
 
 | Tecla | Acción |
 | --- | --- |
-| `1` | Generar o regenerar el laberinto |
-| `2` | Mostrar u ocultar el camino de solución |
-| `3` | Cambiar el color de las paredes |
-| `4` | Cambiar el color del patrón `42` |
-| `5` | Cambiar el color del camino |
-| `6` | Activar o desactivar la animación |
-| `7` | Salir |
+| `1` | Generar un laberinto nuevo (la primera vez aparece como *Generate*, después como *New maze*). |
+| `2` | Mostrar u ocultar el camino más corto. |
+| `3` | Cambiar el color de las paredes. |
+| `4` | Cambiar el color del patrón "42". |
+| `5` | Cambiar el color del camino. |
+| `6` | Activar o desactivar la animación de la generación. |
+| `7` | Salir (también `Ctrl+C` y `Ctrl+D`). |
 
-En una entrada no interactiva el programa genera, exporta y muestra una única
-representación del laberinto, sin esperar teclas.
+Los colores rotan por una paleta compartida y nunca coinciden entre paredes, patrón y camino. Si la terminal no admite colores (o está definida `NO_COLOR`), el laberinto se dibuja con símbolos: `##` pared, `..` camino, `IN` entrada, `EX` salida y `%%` patrón "42".
 
-## Resources & AI Usage
+Si la entrada estándar no es una terminal (por ejemplo, al usar una tubería), el programa genera el laberinto, escribe el fichero de salida, lo imprime una vez y termina.
 
-### Referencias
+## Formato del archivo de configuración
 
-- [Jamis Buck: Maze Generation: Recursive Backtracking](https://weblog.jamisbuck.org/2010/12/27/maze-generation-recursive-backtracking)
-- [Aryan Agarwal: Maze Generation - Recursive Backtracking](https://aryanab.medium.com/maze-generation-recursive-backtracking-5981bc5cc766)
-- Documentación oficial de Python sobre [paquetes](https://docs.python.org/3/tutorial/modules.html#packages),
-  [typing](https://docs.python.org/3/library/typing.html) y `random`.
-- Documentación de [Pydantic](https://docs.pydantic.dev/) para validación del
-  modelo `Maze`.
-
-### Uso de inteligencia artificial
-
-Sí se utilizó Inteligencia Artificial como apoyo, siempre con revisión y
-validación humana. En esta actualización se delegó específicamente:
-
-- la auditoría del `README.md` frente a los requisitos del subject y la
-  propuesta de una estructura que cubriera todas las secciones obligatorias;
-- la comprobación documental de las interfaces ya existentes (`a_maze_ing.py`,
-  `mazegen.generator`, `mazegen.exporter`, `display.py` y el Makefile);
-- la redacción y mejora de esta documentación.
-
-La IA **no** decide por sí sola el comportamiento del generador ni sustituye
-las pruebas. La lógica del generador, el modelo `Maze`, el solver, el parser,
-la exportación y la interfaz se mantienen en el código del repositorio y se
-validan con tests y revisión del equipo.
-
-## Config File Format
-
-El archivo usa una asignación `KEY=VALUE` por línea. Se ignoran las líneas
-vacías y todo lo que aparece después de `#`. Las claves se leen sin distinguir
-mayúsculas y minúsculas, aunque se recomienda escribirlas en mayúsculas.
+El fichero `config.txt` contiene una pareja `CLAVE=VALOR` por línea. Las líneas vacías y las que empiezan por `#` se ignoran, así como los comentarios al final de una línea. Las claves no distinguen entre mayúsculas y minúsculas.
 
 | Clave | Obligatoria | Descripción | Ejemplo |
 | --- | --- | --- | --- |
-| `WIDTH` | Sí | Ancho en celdas, entre 5 y 50 | `WIDTH=20` |
-| `HEIGHT` | Sí | Alto en celdas, entre 5 y 50 | `HEIGHT=15` |
-| `ENTRY` | Sí | Coordenadas `x,y` de entrada | `ENTRY=1,1` |
-| `EXIT` | Sí | Coordenadas `x,y` de salida | `EXIT=19,14` |
-| `OUTPUT_FILE` | Sí | Archivo `.txt` donde se exporta el resultado | `OUTPUT_FILE=maze.txt` |
-| `PERFECT` | No | `True`, `1` o `yes` para modo perfecto; cualquier otro valor es no perfecto. Por defecto: `True` | `PERFECT=False` |
-| `SEED` | No | Semilla entera para reproducir el laberinto | `SEED=42` |
-| `ALGORITHM` | No | Algoritmo de generación: `backtracker` o `prim`. Por defecto: `backtracker` | `ALGORITHM=prim` |
+| `WIDTH` | Sí | Ancho del laberinto en celdas. | `WIDTH=20` |
+| `HEIGHT` | Sí | Alto del laberinto en celdas. | `HEIGHT=15` |
+| `ENTRY` | Sí | Coordenadas `x,y` de la entrada. | `ENTRY=0,0` |
+| `EXIT` | Sí | Coordenadas `x,y` de la salida. | `EXIT=19,14` |
+| `OUTPUT_FILE` | Sí | Fichero de salida con el laberinto. | `OUTPUT_FILE=maze.txt` |
+| `PERFECT` | Sí | `True` para laberinto perfecto, `False` para modo Pac-Man. | `PERFECT=True` |
+| `SEED` | No | Semilla entera para obtener un laberinto reproducible. Si se omite, se elige una al azar. | `SEED=42` |
+| `ALGORITHM` | No | Algoritmo de generación: `backtracker` (por defecto) o `prim`. | `ALGORITHM=prim` |
 
-`ENTRY` y `EXIT` deben estar dentro de la cuadrícula y ser diferentes.
-`OUTPUT_FILE` debe terminar en `.txt` y no puede usar una ruta de recorrido
-hacia el directorio padre (`../`).
+Ejemplo completo (es el `config.txt` que incluye el repositorio):
 
-Ejemplo:
-
-```text
-WIDTH=20
-HEIGHT=15
-ENTRY=1,1
-EXIT=19,14
-OUTPUT_FILE=maze.txt
-PERFECT=True
-# SEED=42
-ALGORITHM=backtracker
+```
+WIDTH=20 # Maze width
+HEIGHT=15 # Maze height
+ENTRY=1,1 # Entry coordinates
+EXIT=19,14 # Exit coordinates
+OUTPUT_FILE=maze.txt # Output filename
+PERFECT=True # Is the maze perfect?
+ALGORITHM=backtracker # backtracker or prim
 ```
 
-El archivo exportado contiene una línea hexadecimal por fila, una línea en
-blanco, las coordenadas de entrada, las coordenadas de salida y el camino
-solución. Cada celda es un dígito hexadecimal cuyos bits representan muros
-cerrados: `1=NORTH`, `2=EAST`, `4=SOUTH` y `8=WEST`. La solución utiliza
-únicamente `N`, `E`, `S` y `W`.
+Las coordenadas deben estar dentro del laberinto y la entrada y la salida deben ser distintas. Ante un fichero inexistente, sin permisos, mal formado o con valores imposibles, el programa muestra un mensaje de error y termina de forma controlada.
 
-## Algorithm Design
+### Formato del archivo de salida
 
-El paquete ofrece dos algoritmos intercambiables. El predeterminado es un
-**iterative recursive backtracker**, es decir, una búsqueda en profundidad
-(DFS) implementada con una pila explícita. El generador comienza
-con todas las paredes cerradas, parte de `ENTRY`, escoge vecinos no visitados
-aleatoriamente y abre la pared en ambos lados. En modo perfecto, el resultado
-es un árbol de expansión: todas las celdas jugables están conectadas y existe
-un único camino entre dos celdas.
+El fichero de salida tiene este formato:
 
-Cuando `PERFECT=False`, después del DFS se abren paredes adicionales para crear
-bucles y se aplica una pasada de control para que las celdas jugables no
-terminen como callejones sin salida. Cada apertura se comprueba para evitar
-áreas abiertas de `2x2` o mayores cuando corresponde. El generador reintenta
-la construcción hasta obtener un layout válido.
+1. Una línea por fila del laberinto, con un dígito hexadecimal por celda.
+2. Una línea en blanco.
+3. Coordenadas de la entrada (`x,y`).
+4. Coordenadas de la salida (`x,y`).
+5. Camino más corto usando únicamente las letras `N`, `E`, `S`, `W`.
 
-La segunda estrategia es **randomized Prim**: mantiene una frontera de aristas
-entre celdas visitadas y no visitadas, selecciona una arista aleatoria y la
-abre cuando incorpora una nueva celda. Ambos métodos producen un árbol de
-expansión en modo perfecto y comparten las mismas validaciones y postprocesado
-en modo no perfecto.
+Todas las líneas, incluida la última, terminan con un salto de línea. Cada dígito codifica las paredes **cerradas** de la celda con estos bits:
 
-Se eligió DFS/backtracking porque es sencillo de razonar, eficiente para el
-tamaño permitido, produce laberintos conectados de forma natural y permite
-emitir eventos incrementales (`generate_steps`) para la animación. Prim aporta
-una estructura alternativa con una distribución visual diferente sin duplicar
-la interfaz. El solver usa BFS para obtener el camino más corto desde la
-entrada hasta la salida.
+| Bit | Valor | Pared |
+| --- | --- | --- |
+| 0 | 1 | Norte |
+| 1 | 2 | Este |
+| 2 | 4 | Sur |
+| 3 | 8 | Oeste |
 
-## Reusability
+Así, `F` (15) es una celda con las cuatro paredes cerradas y `0` es una celda sin paredes. Las paredes son coherentes entre celdas vecinas: si una celda tiene pared al Este, su vecina del Este tiene pared al Oeste.
 
-`mazegen` es un paquete independiente de la interfaz. Se puede construir e
-instalar con:
+## Diseño del algoritmo
+
+### Algoritmos de generación
+
+- **Recursive Backtracker** (por defecto): búsqueda en profundidad implementada de forma **iterativa** con una pila, para evitar límites de recursión. Genera un árbol de expansión (*spanning tree*) con pasillos largos y sinuosos.
+- **Prim aleatorizado** (`ALGORITHM=prim`): alternativa intercambiable que produce laberintos con más ramificaciones y callejones cortos.
+
+Ambos producen laberintos perfectos: grafos conexos y sin ciclos, con un único camino entre dos celdas cualesquiera. Elegimos el *backtracker* como algoritmo principal por ser eficiente, simple de razonar y fácil de ampliar con reglas adicionales para el modo no perfecto.
+
+### Modo no perfecto (`PERFECT=False`)
+
+Sobre el laberinto perfecto se aplican dos fases:
+
+1. **Apertura de bucles:** se abre una fracción de las paredes restantes, evitando crear bloques abiertos de 2x2 para que los pasillos no sean demasiado anchos.
+2. **Limitación de paredes:** cada celda debe tener como máximo dos paredes cerradas, de modo que se eliminan los callejones sin salida. Se prefiere abrir paredes que arreglen dos celdas a la vez y que no generen áreas abiertas grandes.
+
+### El patrón "42"
+
+El "42" ocupa un bloque de 7x5 celdas centrado en el laberinto, formado por celdas totalmente cerradas. Antes de generar el laberinto, esas celdas se marcan como bloqueadas y ningún algoritmo las abre. La columna libre entre el 4 y el 2 pasa por el centro del laberinto, por lo que el centro siempre queda transitable.
+
+El patrón **no se aplica** si el laberinto es demasiado pequeño, si la entrada o la salida caen dentro del patrón, o si desconectaría el resto de celdas. En ese caso se informa del problema y el laberinto se genera con normalidad, sin el "42".
+
+### Validación y reproducibilidad
+
+- Tras cada generación se comprueba el laberinto completo: bordes exteriores cerrados, coherencia entre paredes vecinas, ausencia de áreas abiertas de 3x3 o mayores, conectividad total, y número de aristas correcto (árbol en el modo perfecto, al menos dos ciclos independientes en el no perfecto). Si la validación falla, se reintenta hasta un máximo de intentos.
+- Con la misma semilla (`SEED`), la misma configuración y el mismo algoritmo se obtiene siempre el mismo laberinto.
+
+### Resolución
+
+El camino más corto se calcula con **búsqueda en anchura (BFS)**: explora las celdas por distancia creciente desde la entrada, por lo que la primera vez que alcanza la salida lo hace con el menor número de pasos. El camino se reconstruye retrocediendo desde la salida.
+
+## Reusabilidad: paquete `mazegen`
+
+Toda la lógica del generador está en el paquete `mazegen`, sin dependencias de la interfaz ni de `a_maze_ing.py`:
+
+| Módulo | Contenido |
+| --- | --- |
+| `maze.py` | Modelo `Maze` (validado con Pydantic): cuadrícula de celdas con bits de paredes, vecinos, apertura y cierre de paredes, validación del layout. |
+| `generator.py` | `generate` y `generate_steps` (generación paso a paso para animar), con los algoritmos *backtracker* y *Prim*, apertura de bucles y limitación de paredes. |
+| `pattern.py` | Colocación del patrón "42". |
+| `solver.py` | `solve_maze` (BFS) y `path_to_cells`. |
+| `exporter.py` | `export_maze`, que escribe el fichero de salida. |
+| `errors.py` | `MazeError`, `GenerationError` y `DataValidationError`. |
+
+### Instalación
+
+El paquete se construye con `make build`, que deja el fichero `mazegen-*.whl` en la raíz del repositorio. Para instalarlo en cualquier otro proyecto:
 
 ```bash
-make build
-uv pip install dist/mazegen-1.0.0-py3-none-any.whl
+pip install mazegen-1.0.0-py3-none-any.whl
 ```
 
-También puede instalarse en modo editable desde la raíz:
-
-```bash
-uv pip install -e .
-```
-
-La API pública se expone desde `mazegen`:
+### Ejemplo de uso
 
 ```python
-from mazegen import Maze, apply_pattern_42, generate, solve_maze
+from mazegen import (
+    Maze,
+    apply_pattern_42,
+    export_maze,
+    generate,
+    solve_maze,
+)
 
+# 1. Crear el laberinto con parámetros propios.
 maze = Maze(
     width=20,
     height=15,
-    entry=(1, 1),
+    entry=(0, 0),
     exit=(19, 14),
-    output_file="library-maze.txt",
-    perfect=False,
-    seed=42,
+    output_file="maze.txt",
+    perfect=True,
+    seed=42,               # opcional: resultado reproducible
+    algorithm="backtracker",  # o "prim"
 )
 
-pattern = apply_pattern_42(maze.width, maze.height)
-if pattern is not None:
-    maze.pattern_cells = pattern
+# 2. (Opcional) Colocar el patrón "42" antes de generar.
+apply_pattern_42(maze)
 
+# 3. Generar el laberinto.
 generate(maze)
-solution = solve_maze(maze)
-print(solution)
+
+# 4. Obtener la estructura y una solución.
+print(maze.cells)          # cells[y][x]: bits de paredes cerradas
+print(maze.to_hex_rows())  # filas en hexadecimal
+solution = solve_maze(maze)  # por ejemplo "SSEEN..."
+
+# 5. (Opcional) Exportar al formato del subject.
+export_maze(maze, solution)
 ```
 
-Para integrar una animación, se puede consumir el generador paso a paso:
+Para animar la generación paso a paso se puede iterar sobre `generate_steps(maze)`: el laberinto queda en un estado dibujable tras cada paso.
 
-```python
-from mazegen import generate_steps
-
-for step in generate_steps(maze):
-    redraw(maze, step)  # la cuadrícula ya incluye el cambio de este paso
-```
-
-Además de `Maze`, `generate` y `generate_steps`, el paquete exporta
-`solve_maze`, `path_to_cells`, `export_maze`, `apply_pattern_42`, `Step` y las
-excepciones públicas.
-
-## Team & Project Management
+## Gestión del equipo y del proyecto
 
 ### Roles
 
-- **amendibi:** diseño e implementación del algoritmo de generación,
-  restricciones del layout, depuración y parte de los tests.
-- **luciamar:** arquitectura y flujo de la aplicación, parser y CLI,
-  solver, exportación, renderizado y animación.
-- **Ambos:** diseño de la API de `mazegen`, integración, revisión de código,
-  documentación y validación final.
+- **amendibi:** diseño e implementación del algoritmo de generación (*Recursive Backtracker*), estructura del generador, detección y corrección de bugs y desarrollo de los tests unitarios para garantizar la validez de los laberintos.
+- **luciamar:** arquitectura general y flujo de la aplicación, implementación del *solver* (BFS) y toda la parte visual (`display`), incluida la animación paso a paso de la generación.
 
-### Planificación frente a la realidad
+### Planificación y evolución
 
-La planificación inicial separó el proyecto en cuatro bloques: entender el
-subject y el formato hexadecimal, implementar el modelo y el generador,
-conectar solver/exportador con el CLI y terminar la UI, tests y empaquetado.
-En la práctica, el trabajo fue iterativo: las restricciones del patrón `42`,
-la conectividad del modo no perfecto y el contrato entre el generador por
-pasos y la animación requirieron varias rondas de integración y ajustes.
+- **Análisis inicial:** empezamos con una lectura detallada del subject para entender los objetivos, las restricciones estructurales (patrón "42", ancho máximo de pasillos) y los formatos de salida. En lugar de fijar una planificación rígida, fuimos debatiendo abiertamente cómo encarar la creación, validación y resolución de los laberintos.
+- **División orgánica del trabajo:** repartimos las tareas de forma natural según las fortalezas de cada uno en cada momento, manteniendo una comunicación estrecha para que los módulos encajaran entre sí.
+- **Flujo de trabajo con Git:** cada miembro trabajó en ramas de funcionalidad independientes. Para integrar cualquier cambio en `main` era obligatorio abrir una *Pull Request* que debía revisar y aceptar el otro miembro del equipo, lo que garantizó un control de calidad cruzado continuo.
 
-### Qué funcionó y qué mejorar
+### Qué funcionó bien
 
-Funcionó bien separar `mazegen` de la UI, usar ramas de características y
-Pull Requests con revisión cruzada, y mantener tests para el modelo, la
-generación, el solver, el input y el display. También fue útil conservar una
-`SEED` para reproducir fallos.
+- **Revisión cruzada en Git:** las ramas independientes y las *Pull Requests* revisadas por la otra persona permitieron detectar fallos de lógica y de estilo antes de llegar a `main`.
+- **Separación modular:** desacoplar el paquete `mazegen` de la interfaz y del parser facilitó el desarrollo en paralelo y la escritura de tests sin pisarnos el trabajo.
+- **Comunicación y adaptabilidad:** aunque avanzamos sin una hoja de ruta rígida, la comunicación constante hizo que todas las piezas encajaran.
 
-Para mejorar, habríamos fijado antes los contratos de la API de generación por
-pasos, preparado antes casos límite del patrón `42` y reservado sesiones de
-integración conjunta para reducir ajustes al final. Como mejora futura se
-podrían añadir algoritmos alternativos seleccionables desde la configuración.
+### Qué se podría mejorar
 
-### Herramientas externas
+- **Más trabajo presencial conjunto** en el campus, para resolver bloqueos antes y hacer más sesiones de *pair programming* y depuración en directo.
+- **Definir antes los contratos entre módulos** (por ejemplo, entre el generador paso a paso y la animación), para evitar ajustes a mitad del proyecto.
+- **Tratar antes los casos límite**, como las áreas abiertas superiores a 2x2 y las restricciones del patrón "42", para reducir refactorizaciones posteriores en la apertura de bucles.
 
-- Git y GitHub: ramas, commits y Pull Requests;
-- Visual Studio Code: desarrollo y depuración;
-- Makefile y uv: automatización, entorno y empaquetado;
-- pytest, flake8 y mypy: tests, estilo y análisis estático;
-- Slack y Google: coordinación y consulta de documentación.
+### Herramientas utilizadas
 
-## Bonuses
+- **Desarrollo:** Visual Studio Code, Git y GitHub (ramas y *Pull Requests*), `uv` y Makefile.
+- **Calidad:** `flake8`, `mypy` y `pytest`.
+- **Comunicación:** Slack para la coordinación diaria, Google para consultar documentación técnica y el aprendizaje entre pares (*peer-to-peer*) con otros estudiantes del campus.
 
-### Braided perfect maze
+## Recursos y uso de IA
 
-El modo `PERFECT=False` incluye el paso `_limit_walls`, que abre paredes en
-celdas con tres muros cerrados y valida que el layout final no tenga
-dead-ends. Para probarlo, cambia `PERFECT=False` y ejecuta:
+### Referencias
 
-```bash
-uv run python a_maze_ing.py config.txt
-```
+- [Maze Generation: Recursive Backtracking (Aryan Abhishek)](https://aryanab.medium.com/maze-generation-recursive-backtracking-5981bc5cc766)
+- [Maze Generation: Recursive Backtracking (Jamis Buck)](https://weblog.jamisbuck.org/2010/12/27/maze-generation-recursive-backtracking)
 
-La salida debe ser un laberinto conectado con **0 dead-ends** según el
-analizador del subject, incluido el caso `--max-dead-ends 0`.
+### Uso de IA
 
-### Animación UI
+Durante el desarrollo se emplearon herramientas de Inteligencia Artificial de forma complementaria y bajo supervisión:
 
-`generate_steps(maze)` produce un evento `Step` por cambio y
-`display.animate_generation` redibuja la cuadrícula durante la generación.
-En una terminal interactiva, la animación se activa por defecto y se puede
-alternar con la tecla `6`.
+- **Clarificación de conceptos:** dudas teóricas sobre la gestión de bits en la codificación hexadecimal de las paredes y sobre las restricciones estructurales de los laberintos (perfectos frente a jugables estilo Pac-Man).
+- **Estructura y documentación:** apoyo en el diseño de la arquitectura modular del paquete `mazegen`, en la organización del código y en la redacción de la documentación y los *docstrings*.
 
-### Múltiples algoritmos
 
-Implementado. Se puede seleccionar `backtracker` o `prim` en `config.txt`:
+## Bonus
 
-```text
-ALGORITHM=prim
-```
-
-También se puede seleccionar desde Python:
-
-```python
-maze = Maze(..., algorithm="prim")
-generate(maze)
-```
+- **Múltiples algoritmos intercambiables:** el generador soporta `backtracker` y `prim`, seleccionables con la clave `ALGORITHM` del fichero de configuración.
+- **Animación de la generación:** la interfaz muestra paso a paso cómo se va construyendo el laberinto y permite activarla o desactivarla con la tecla `6`.
+- **Modo trenzado:** en `PERFECT=False` el laberinto se genera sin callejones sin salida, limitando cada celda a un máximo de dos paredes cerradas.
