@@ -121,7 +121,11 @@ class Maze(BaseModel):
             errors.append("Output file must have a valid extension .txt.")
         else:
             file_path = Path(self.output_file)
-            if file_path.exists() and not os.access(file_path, os.W_OK):
+            if file_path.is_dir():
+                errors.append(
+                    f"Output file '{self.output_file}' cannot be a directory."
+                )
+            elif file_path.exists() and not os.access(file_path, os.W_OK):
                 errors.append(
                     f"Output file '{self.output_file}' exists "
                     "but not writable."
