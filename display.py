@@ -18,7 +18,7 @@ import time
 from dataclasses import dataclass
 
 from mazegen.generator import generate, generate_steps
-from mazegen.maze import ALL_WALLS, Maze
+from mazegen.maze import Maze
 from mazegen.solver import path_to_cells
 
 WALL = "wall"
@@ -330,9 +330,6 @@ def animate_generation(
         options: Rendering options including color and theme.
         delay: Delay in seconds between animation frames.
     """
-    maze.cells = [
-        [ALL_WALLS for _ in range(maze.width)] for _ in range(maze.height)
-    ]
     if not (sys.stdout.isatty() and options.use_color):
         generate(maze)
         return

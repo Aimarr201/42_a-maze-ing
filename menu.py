@@ -14,7 +14,7 @@ from typing import TypedDict
 
 from mazegen.exporter import export_maze
 from mazegen.generator import generate
-from mazegen.maze import ALL_WALLS, Maze
+from mazegen.maze import Maze
 from mazegen.pattern import apply_pattern_42
 from mazegen.solver import solve_maze
 
@@ -26,6 +26,11 @@ from display import (
     get_next_color,
     render_maze,
     supports_color,
+)
+
+
+PATTERN_WARNING = (
+    "Pattern '42' cannot be placed in this maze, generating without it."
 )
 
 
@@ -154,21 +159,9 @@ def _do_generate(
     options: RenderOptions,
     animate: bool,
 ) -> bool:
-    """Reset cells, (re)apply the 42 pattern, and generate the maze.
-
-    Applies the pattern before generating so the generator can treat
-    those cells as permanently blocked.
-
-    Returns:
-        True if the pattern was applied, False otherwise.
-    """
-    maze.cells = [
-        [ALL_WALLS for _ in range(maze.width)] for _ in range(maze.height)
-    ]
+    """Generate the maze and report whether the 42 pattern was placed."""
     maze.pattern_cells = set()
-
     pattern_applied = apply_pattern_42(maze)
-
     if sys.stdout.isatty() and animate:
         animate_generation(maze, options)
     else:
@@ -202,16 +195,9 @@ def interactive_loop(
 
     if not sys.stdin.isatty():
         if not is_generated:
-            maze.cells = [
-                [ALL_WALLS for _ in range(maze.width)]
-                for _ in range(maze.height)
-            ]
             maze.pattern_cells = set()
             if not apply_pattern_42(maze):
-                sys.stderr.write(
-                    "Pattern '42' cannot be placed in this maze size; "
-                    "generating without it.\n"
-                )
+                print(PATTERN_WARNING, file=sys.stderr)
             generate(maze)
             initial_path = solve_maze(maze)
             export_maze(maze, initial_path)
@@ -222,16 +208,15 @@ def interactive_loop(
 
     current_path = initial_path
     animate = True
-    menu = pick_menu(is_generated, animate, opts.show_path)
 
     if opts.use_color and sys.stdout.isatty():
         sys.stdout.write(CLEAR_SCREEN)
         sys.stdout.flush()
 
     status: StatusState = {"text": "", "deadline": 0.0}
-    message = ""
     while True:
         message = update_status_message(status)
+        menu = pick_menu(is_generated, animate, opts.show_path)
 
         display_frame(
             maze, opts, path=current_path, message=message, menu=menu
@@ -257,58 +242,46 @@ def interactive_loop(
                 maze.seed = None
 
             pattern_applied = _do_generate(maze, opts, animate)
-
             current_path = solve_maze(maze)
             export_maze(maze, current_path)
             is_generated = True
-            menu = pick_menu(is_generated, animate, opts.show_path)
             if pattern_applied:
                 set_status_message(status, "Maze generated!")
             else:
                 set_status_message(
                     status,
-                    "Maze generated! Pattern '42' cannot be placed in this "
-                    "maze size; generating without it.",
+                    f"Maze generated! {PATTERN_WARNING}",
                 )
-            message = status["text"]
         elif key in ("2"):
             if not is_generated:
                 set_status_message(
                     status, "Please generate the maze first [1]!"
                 )
-                message = status["text"]
             else:
                 opts.show_path = not opts.show_path
-                menu = pick_menu(is_generated, animate, opts.show_path)
                 status_text = "ON" if opts.show_path else "OFF"
                 set_status_message(status, f"Path: {status_text}")
-                message = status["text"]
         elif key in ("3"):
             opts.wall_color = get_next_color(
                 opts.wall_color,
                 {opts.pattern_color, opts.path_color},
             )
             set_status_message(status, f"Wall color: {opts.wall_color}")
-            message = status["text"]
         elif key == "4":
             opts.pattern_color = get_next_color(
                 opts.pattern_color,
                 {opts.wall_color, opts.path_color},
             )
             set_status_message(status, f"42 color: {opts.pattern_color}")
-            message = status["text"]
         elif key in ("5"):
             opts.path_color = get_next_color(
                 opts.path_color,
                 {opts.wall_color, opts.pattern_color},
             )
             set_status_message(status, f"Path color: {opts.path_color}")
-            message = status["text"]
         elif key in ("6"):
             animate = not animate
             status_text = "ON" if animate else "OFF"
-            menu = pick_menu(is_generated, animate, opts.show_path)
             set_status_message(status, f"Animation: {status_text}")
-            message = status["text"]
         elif key in ("7", "\x03", "\x04", "\033"):
             break

@@ -82,18 +82,12 @@ class Maze(BaseModel):
                 f"Height must be between 5 and 50 (got {self.height})."
             )
 
-        if not (
-            0 <= self.entry[0] < self.width
-            and 0 <= self.entry[1] < self.height
-        ):
+        if not self.in_bounds(self.entry):
             errors.append(
                 f"Entry coordinates {self.entry} are out of bounds."
             )
 
-        if not (
-            0 <= self.exit[0] < self.width
-            and 0 <= self.exit[1] < self.height
-        ):
+        if not self.in_bounds(self.exit):
             errors.append(
                 f"Exit coordinates {self.exit} are out of bounds."
             )
