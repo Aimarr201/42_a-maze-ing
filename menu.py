@@ -20,6 +20,8 @@ from mazegen.solver import solve_maze
 
 from display import (
     CLEAR_SCREEN,
+    COLORS,
+    RESET,
     RenderOptions,
     animate_generation,
     display_frame,
@@ -107,13 +109,21 @@ def _read_key(timeout: float | None = None) -> str:
             return "7"
 
 
-def pick_menu(is_generated: bool, animate: bool, show_path: bool) -> str:
+def pick_menu(
+    is_generated: bool,
+    animate: bool,
+    show_path: bool,
+    pattern_color: str | None = None,
+    use_color: bool = True,
+) -> str:
     """Build the interactive menu line for the maze's current state.
 
     Args:
         is_generated: Whether a maze has already been generated.
         animate: Whether generation animation is currently enabled.
         show_path: Whether the shortest path should be displayed.
+        pattern_color: Optional color name to highlight the '42' menu label.
+        use_color: Whether ANSI color formatting should be applied.
 
     Returns:
         The complete menu text, including numbered actions and current state
@@ -122,9 +132,15 @@ def pick_menu(is_generated: bool, animate: bool, show_path: bool) -> str:
     action = "Hide path" if show_path else "Show path"
     state = "ON" if animate else "OFF"
     label = "New maze" if is_generated else "Generate"
+    if pattern_color and use_color and pattern_color in COLORS:
+        code = COLORS[pattern_color]
+        label_42 = f"\033[1;38;5;{code}m42{RESET} colour"
+    else:
+        label_42 = "42 colour"
     return (
         f"[1] {label}  [2] {action}  [3] Wall colour  "
-        f"[4] 42 colour  [5] Path colour  [6] Animation {state}  [7] Quit"
+        f"[4] {label_42}  [5] Path colour  [6] Animation {state}  "
+        "[7] Quit"
     )
 
 
@@ -214,9 +230,20 @@ def interactive_loop(
         sys.stdout.flush()
 
     status: StatusState = {"text": "", "deadline": 0.0}
+    pattern_applied: bool = True
+    easter_egg_active: bool = False
     while True:
         message = update_status_message(status)
-        menu = pick_menu(is_generated, animate, opts.show_path)
+        menu_pattern_color = (
+            opts.pattern_color if easter_egg_active else None
+        )
+        menu = pick_menu(
+            is_generated,
+            animate,
+            opts.show_path,
+            pattern_color=menu_pattern_color,
+            use_color=opts.use_color,
+        )
 
         display_frame(
             maze, opts, path=current_path, message=message, menu=menu
@@ -242,6 +269,7 @@ def interactive_loop(
                 maze.seed = None
 
             pattern_applied = _do_generate(maze, opts, animate)
+            easter_egg_active = False
             current_path = solve_maze(maze)
             export_maze(maze, current_path)
             is_generated = True
@@ -275,6 +303,8 @@ def interactive_loop(
                 opts.pattern_color,
                 {opts.wall_color, opts.path_color},
             )
+            if is_generated and not pattern_applied:
+                easter_egg_active = True
             set_status_message(status, f"42 color: {opts.pattern_color}")
 
         elif key == "5":
