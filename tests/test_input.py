@@ -331,6 +331,19 @@ def test_build_maze_rejects_an_existing_non_writable_output_file(
         build_maze(config)
 
 
+def test_build_maze_rejects_output_path_that_is_a_directory(
+    tmp_path: Path,
+) -> None:
+    """Test rejection when output path points to an existing directory."""
+    dir_path = tmp_path / "folder.txt"
+    dir_path.mkdir()
+
+    config = {**VALID_CONFIG, "OUTPUT_FILE": str(dir_path)}
+
+    with pytest.raises(DataValidationError, match="directory"):
+        build_maze(config)
+
+
 @pytest.mark.parametrize(
     "filename",
     [
