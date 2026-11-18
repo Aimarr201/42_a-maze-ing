@@ -34,7 +34,7 @@ from display import (
 from mazegen.generator import generate
 from mazegen.maze import Maze
 from mazegen.solver import solve_maze
-from menu import interactive_loop
+from menu import interactive_loop, pick_menu
 
 
 def make_test_maze(
@@ -354,6 +354,72 @@ def test_interactive_loop_status_message_when_pattern_placed(
 
     assert len(captured_messages) >= 2
     assert captured_messages[1] == "Maze generated!"
+
+
+def test_pick_menu_formats_42_color() -> None:
+    """Verify pick_menu highlights 42 with ANSI color when requested."""
+    menu_colored = pick_menu(
+        is_generated=True,
+        animate=False,
+        show_path=False,
+        pattern_color="orange",
+        use_color=True,
+    )
+    assert "\033[1;38;5;208m42\033[0m colour" in menu_colored
+
+    menu_plain = pick_menu(
+        is_generated=True,
+        animate=False,
+        show_path=False,
+        pattern_color="orange",
+        use_color=False,
+    )
+    assert "[4] 42 colour" in menu_plain
+
+    menu_no_highlight = pick_menu(
+        is_generated=True,
+        animate=False,
+        show_path=False,
+        pattern_color=None,
+        use_color=True,
+    )
+    assert "[4] 42 colour" in menu_no_highlight
+
+
+def test_interactive_loop_easter_egg_colors_menu_42(
+    tmp_path: Path,
+) -> None:
+    """Menu 42 text is colored when pattern omitted and key 4 pressed."""
+    maze = Maze(
+        width=6,
+        height=6,
+        entry=(0, 0),
+        exit=(5, 5),
+        output_file=str(tmp_path / "easter_egg.txt"),
+        perfect=True,
+    )
+    options = RenderOptions(use_color=True, pattern_color="orange")
+    captured_menus: list[str] = []
+
+    def mock_display_frame(
+        m: Maze,
+        opt: RenderOptions,
+        path: str = "",
+        message: str = "",
+        menu: str = "",
+    ) -> None:
+        """Capture menu text passed to display_frame."""
+        captured_menus.append(menu)
+
+    with patch("menu.display_frame", side_effect=mock_display_frame):
+        with patch("menu._read_key", side_effect=["1", "4", "7"]):
+            with patch.object(sys.stdin, "isatty", return_value=True):
+                with patch.object(sys.stdout, "isatty", return_value=False):
+                    interactive_loop(maze, options=options)
+
+    assert "[4] 42 colour" in captured_menus[0]
+    assert "[4] 42 colour" in captured_menus[1]
+    assert "\033[1;38;5;" in captured_menus[2]
 
 
 @pytest.fixture
