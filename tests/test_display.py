@@ -1,4 +1,10 @@
-"""Unit tests for the display and visualization module."""
+"""Test suite for terminal rendering and interactive display behavior.
+
+The tests in this module verify canvas dimensions and markers, plain and ANSI
+rendering, path and pattern painting, color cycling, frame output, animation,
+and non-interactive behavior.  Temporary output files are cleaned up after
+each test to prevent test artifacts from persisting in the repository.
+"""
 from collections.abc import Iterator
 import io
 from pathlib import Path
@@ -266,6 +272,7 @@ def test_interactive_loop_shows_generate_initially(
         message: str = "",
         menu: str = "",
     ) -> None:
+        """Capture menu text passed to display_frame."""
         captured.append(menu)
 
     with patch("menu.display_frame", side_effect=mock_display_frame):
@@ -300,6 +307,7 @@ def test_interactive_loop_status_message_when_pattern_omitted(
         message: str = "",
         menu: str = "",
     ) -> None:
+        """Capture status messages passed to display_frame."""
         captured_messages.append(message)
 
     with patch("menu.display_frame", side_effect=mock_display_frame):
@@ -335,6 +343,7 @@ def test_interactive_loop_status_message_when_pattern_placed(
         message: str = "",
         menu: str = "",
     ) -> None:
+        """Capture status messages passed to display_frame."""
         captured_messages.append(message)
 
     with patch("menu.display_frame", side_effect=mock_display_frame):

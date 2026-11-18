@@ -1,13 +1,33 @@
 
+"""Command-line entry point for the A-Maze-Ing project.
+
+This module connects configuration parsing, maze construction, terminal
+rendering, and the interactive menu.  It also translates domain and file
+errors into concise messages suitable for command-line users.
+"""
+
 import sys
 
 from display import RenderOptions, supports_color
 from menu import interactive_loop
-from mazegen.errors import DataValidationError, GenerationError
+from mazegen.errors import DataValidationError, MazeError
 from mazegen.maze import Maze
 
 
 def parse_config(config_path: str) -> dict[str, str]:
+    """Parse a maze configuration file.
+
+    Args:
+        config_path: Path to the configuration file.
+
+    Returns:
+        Configuration values keyed by normalized uppercase names.
+
+    Raises:
+        FileNotFoundError: If the configuration file does not exist.
+        PermissionError: If the file cannot be read.
+        ValueError: If a line has an invalid configuration format.
+    """
     config: dict[str, str] = {}
 
     try:
@@ -39,7 +59,18 @@ def parse_config(config_path: str) -> dict[str, str]:
 
 
 def build_maze(config: dict[str, str]) -> Maze:
-    """Convierte el dict de strings del config en una instancia de Maze."""
+    """Build a maze model from a configuration dictionary.
+
+    Args:
+        config: Configuration values with normalized uppercase keys.
+
+    Returns:
+        A validated maze model.
+
+    Raises:
+        DataValidationError: If required fields or maze values are invalid.
+        ValueError: If numeric or coordinate values cannot be parsed.
+    """
     required_fields = {
         "WIDTH": "Width",
         "HEIGHT": "Height",
@@ -60,6 +91,13 @@ def build_maze(config: dict[str, str]) -> Maze:
     seed: int | None = None
     if raw_seed is not None and raw_seed.strip() != "":
         seed = int(raw_seed)
+
+    entry_parts = config["ENTRY"].split(",")
+    exit_parts = config["EXIT"].split(",")
+    if len(entry_parts) != 2 or len(exit_parts) != 2:
+        raise ValueError("Entry and exit coordinates must use x,y format")
+    entry_raw = (int(entry_parts[0].strip()), int(entry_parts[1].strip()))
+    exit_raw = (int(exit_parts[0].strip()), int(exit_parts[1].strip()))
 
     raw_perfect = config.get("PERFECT")
     if raw_perfect is None:
@@ -84,6 +122,11 @@ def build_maze(config: dict[str, str]) -> Maze:
 
 
 def main() -> None:
+    """Run the command-line application.
+
+    Raises:
+        SystemExit: If the argument count or configuration is invalid.
+    """
     if len(sys.argv) != 2:
         print("Usage: python3 a_maze_ing.py <config_file>")
         sys.exit(1)
@@ -94,10 +137,7 @@ def main() -> None:
 
         options = RenderOptions(use_color=supports_color())
         interactive_loop(maze, options=options)
-    except (FileNotFoundError, PermissionError, ValueError) as e:
-        print(e)
-        sys.exit(1)
-    except (DataValidationError, GenerationError) as e:
+    except (FileNotFoundError, PermissionError, ValueError, MazeError) as e:
         print(e)
         sys.exit(1)
 

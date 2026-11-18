@@ -69,8 +69,17 @@ def _unvisited_neighbors(
 
 
 def _backtracker(maze: Maze, rng: random.Random) -> Iterator[Step]:
-    """Carve a perfect maze (spanning tree) starting from the entry.
-    Pattern cells ("42") count as visited, so they are never opened."""
+    """Carve a perfect spanning maze with recursive backtracking.
+
+    Args:
+        maze: Maze to modify by opening walls.  Generation begins at entry.
+        rng: Reproducible random-number generator used to choose neighbors.
+
+    Yields:
+        A generation step for every wall carved or every backtracking move.
+        Pattern cells remain in the visited set and are therefore never carved
+        into.
+    """
     visited: set[Coord] = set(maze.pattern_cells)
     start = maze.entry
     visited.add(start)
@@ -94,7 +103,16 @@ def _backtracker(maze: Maze, rng: random.Random) -> Iterator[Step]:
 
 
 def _prim(maze: Maze, rng: random.Random) -> Iterator[Step]:
-    """Carve a perfect maze with randomized Prim's algorithm."""
+    """Carve a perfect spanning maze with randomized Prim's algorithm.
+
+    Args:
+        maze: Maze to modify in place by connecting frontier cells.
+        rng: Reproducible random generator used to select frontier edges.
+
+    Yields:
+        A ``Step`` every time a new unvisited cell is joined to the maze.
+        Pattern cells are excluded from the visited frontier.
+    """
     visited: set[Coord] = set(maze.pattern_cells)
     visited.add(maze.entry)
     frontier: list[tuple[Coord, str, Coord]] = [
@@ -285,6 +303,20 @@ def generate_steps(
 def generate(
     maze: Maze, loop_ratio: float = 0.1, max_attempts: int = 100
 ) -> None:
-    """Generate the maze at once, retrying until layout constraints are met."""
+    """Generate a complete valid maze without exposing intermediate steps.
+
+    Args:
+        maze: Maze model to reset and populate in place.
+        loop_ratio: Fraction of eligible walls opened for a non-perfect maze.
+        max_attempts: Maximum number of complete generation retries.
+
+    Side Effects:
+        Consumes ``generate_steps`` and updates the maze wall grid until a
+        valid layout is produced or generation raises ``GenerationError``.
+
+    Raises:
+        GenerationError: If no valid layout is produced within
+            ``max_attempts``.
+    """
     for _ in generate_steps(maze, loop_ratio, max_attempts=max_attempts):
         pass

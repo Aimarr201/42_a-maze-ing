@@ -30,15 +30,39 @@ from display import (
 
 
 class StatusState(TypedDict):
+    """Represent a temporary status message in the interactive menu.
+
+    The text field contains the message currently displayed beneath the maze.
+    The deadline field stores the monotonic clock timestamp at which the
+    message should be removed.  Both fields are kept together so that all
+    menu actions can update status information consistently.
+
+    Attributes:
+        text: The status message currently visible to the user.
+        deadline: The monotonic time at which ``text`` expires.
+    """
+
     text: str
     deadline: float
 
 
 def _read_key(timeout: float | None = None) -> str:
-    """Read a single keypress from standard input.
+    """Read one menu command from standard input with timeout support.
 
-    When a timeout is provided, the function returns an empty string if no
-    key is pressed before it expires.
+    Interactive terminals use raw mode and ``select`` to capture a single
+    character or an escape sequence without waiting for Enter.  Non-interactive
+    input is read line by line, which is useful for automated tests and piped
+    commands.  If terminal handling fails, the function falls back to
+    Python's normal line input.
+
+    Args:
+        timeout: Maximum seconds to wait for input.  ``None`` waits until input
+            is available.  Zero performs a non-blocking check.
+
+    Returns:
+        One character, the first character of an input line, or an escape
+        sequence.  An empty string means that the timeout expired, while "7"
+        represents the quit action when input reaches end-of-file.
     """
     if not sys.stdin.isatty():
         line = sys.stdin.readline()
@@ -79,7 +103,17 @@ def _read_key(timeout: float | None = None) -> str:
 
 
 def pick_menu(is_generated: bool, animate: bool, show_path: bool) -> str:
-    """Return the right menu string based on current state."""
+    """Build the interactive menu line for the maze's current state.
+
+    Args:
+        is_generated: Whether a maze has already been generated.
+        animate: Whether generation animation is currently enabled.
+        show_path: Whether the shortest path should be displayed.
+
+    Returns:
+        The complete menu text, including numbered actions and current state
+        labels for path and animation options.
+    """
     action = "Hide path" if show_path else "Show path"
     state = "ON" if animate else "OFF"
     label = "New maze" if is_generated else "Generate"
@@ -90,13 +124,25 @@ def pick_menu(is_generated: bool, animate: bool, show_path: bool) -> str:
 
 
 def set_status_message(state: StatusState, message: str) -> None:
-    """Set a transient status message that lasts 4 seconds."""
+    """Set a temporary status message and give it a four-second lifetime.
+
+    Args:
+        state: Mutable status dictionary associated with the interactive loop.
+        message: Human-readable text to display beneath the maze and menu.
+    """
     state["text"] = message
     state["deadline"] = time.monotonic() + 4.0
 
 
 def update_status_message(state: StatusState) -> str:
-    """Clear the message once its timeout has expired and return its text."""
+    """Remove an expired status message and return the remaining text.
+
+    Args:
+        state: Mutable status dictionary containing the text and deadline.
+
+    Returns:
+        The current status text, or an empty string once the deadline expires.
+    """
     if state["text"] and time.monotonic() >= state["deadline"]:
         state["text"] = ""
         state["deadline"] = 0.0

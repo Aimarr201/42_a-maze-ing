@@ -12,7 +12,7 @@ PATTERN_HEIGHT = len(PATTERN_ROWS)
 
 
 def pattern_42_cells(maze: Maze) -> set[Coord] | None:
-    """Return the cells of the "42" centred in the maze.
+    """Calculate the coordinates occupied by a centred textual "42" pattern.
 
     The free column between the 4 and the 2 is placed on the central cell
     (width // 2, height // 2), so the centre of the maze is never closed.

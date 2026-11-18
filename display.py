@@ -45,7 +45,23 @@ def get_next_color(
     used_colors: set[str] | list[str] | tuple[str, ...],
     palette: list[str] | None = None,
 ) -> str:
-    """Return the next color in the palette not currently in used_colors."""
+    """Find the next available color after a specified current color.
+
+    The search wraps from the end of the palette to its beginning and visits
+    every available entry once.  A color remains eligible unless it appears
+    in ``used_colors``.  Invalid current-color names are treated as if they
+    occur immediately before the first palette entry.
+
+    Args:
+        current_color: Palette name from which to begin the forward search.
+        used_colors: Collection of palette names that must not be selected.
+        palette: Optional palette to search instead of ``COLORS``.  An empty
+            palette prevents any selection.
+
+    Returns:
+        The next unused palette name, or ``current_color`` when all candidates
+        are unavailable and no alternative can be chosen.
+    """
     if palette is None:
         palette = list(COLORS.keys())
     if not palette:
@@ -102,7 +118,13 @@ class RenderOptions:
 
 
 def supports_color() -> bool:
-    """Tell if the terminal can show colours (and the user wants them)."""
+    """Determine whether ANSI color output is suitable for the terminal.
+
+    Returns:
+        ``True`` only when standard output is attached to a terminal, the
+        ``NO_COLOR`` convention is absent, and ``TERM`` is not set to "dumb".
+        Otherwise, the application should use plain two-character symbols.
+    """
     return (
         sys.stdout.isatty()
         and "NO_COLOR" not in os.environ
@@ -160,7 +182,18 @@ def _draw_pattern(canvas: list[list[str]], maze: Maze) -> None:
 
 
 def _draw_path(canvas: list[list[str]], maze: Maze, path: str) -> None:
-    """Paint the cells of the path and the openings between them."""
+    """Paint every solution-cell and wall-opening position onto a canvas.
+
+    Args:
+        canvas: Cell-kind grid to modify in place.
+        maze: Maze whose entry, exit, wall arrangement, and coordinate system
+            are used to interpret the path.
+        path: Shortest-solution string containing only N, E, S, and W steps.
+
+    Raises:
+        GenerationError: If the path contains an invalid step or crosses a
+            closed wall.
+    """
     cells = path_to_cells(maze, path)
     for (ax, ay), (bx, by) in zip(cells, cells[1:]):
         canvas[2 * ay + 1][2 * ax + 1] = PATH
@@ -169,7 +202,17 @@ def _draw_path(canvas: list[list[str]], maze: Maze, path: str) -> None:
 
 
 def _color_code(kind: str, options: RenderOptions) -> int:
-    """Background colour code of a kind of canvas position."""
+    """Resolve a canvas cell kind to its ANSI-256 background color code.
+
+    Args:
+        kind: Cell kind such as wall, floor, pattern, path, entry, or exit.
+        options: Rendering options that identify the configured wall, pattern,
+            and path color names.
+
+    Returns:
+        An ANSI-256 color code, or a negative value for kinds that use the
+        terminal's default background.
+    """
     if kind == WALL:
         return COLORS[options.wall_color]
     if kind == PATTERN:
@@ -184,7 +227,16 @@ def _color_code(kind: str, options: RenderOptions) -> int:
 
 
 def _paint(kind: str, options: RenderOptions) -> str:
-    """Text for one canvas position (two characters wide)."""
+    """Render one canvas position as plain text or an ANSI-colored block.
+
+    Args:
+        kind: Logical kind represented by the canvas position.
+        options: Rendering configuration controlling plain and colored output.
+
+    Returns:
+        Two printable characters.  Colored positions include an ANSI-256
+        background sequence and a reset sequence.
+    """
     if not options.use_color:
         return PLAIN_SYMBOLS.get(kind, "  ")
     code = _color_code(kind, options)
@@ -194,14 +246,32 @@ def _paint(kind: str, options: RenderOptions) -> str:
 
 
 def render_canvas(canvas: list[list[str]], options: RenderOptions) -> str:
-    """Turn a 2D canvas of kinds into a printable string."""
+    """Convert a complete logical canvas into a printable terminal string.
+
+    Args:
+        canvas: Two-dimensional grid of logical cell kinds.
+        options: Rendering configuration used to convert every kind to text.
+
+    Returns:
+        Rows joined by newline characters, with each row rendered from left
+        to right into the configured plain or colored representation.
+    """
     return "\n".join(
         "".join(_paint(cell, options) for cell in row) for row in canvas
     )
 
 
 def render_maze(maze: Maze, options: RenderOptions, path: str = "") -> str:
-    """Build and render the maze with the given options."""
+    """Build a logical canvas and return its terminal-ready representation.
+
+    Args:
+        maze: Maze model to convert into a drawing.
+        options: Rendering configuration, including whether the path is shown.
+        path: Optional solution-path string containing N, E, S, and W steps.
+
+    Returns:
+        A printable maze string in either plain-symbol or ANSI-color format.
+    """
     drawn_path = path if options.show_path else ""
     canvas = build_canvas(maze, drawn_path)
     return render_canvas(canvas, options)
@@ -214,7 +284,19 @@ def display_frame(
     message: str = "",
     menu: str = "",
 ) -> None:
-    """Render and output the maze, optional status message, and menu."""
+    """Render and write a complete interactive terminal frame.
+
+    Args:
+        maze: Maze model to display.
+        options: Rendering and color configuration for this frame.
+        path: Optional solution-path string to include in the drawing.
+        message: Optional transient status message to place below the maze.
+        menu: Optional numbered menu text to place at the bottom of the frame.
+
+    Side Effects:
+        Writes the complete rendered frame to standard output and immediately
+        flushes the output stream.
+    """
     content = render_maze(maze, options, path)
     if options.use_color and sys.stdout.isatty():
         msg_line = f"{ERASE_LINE}{message}" if message else ERASE_LINE
