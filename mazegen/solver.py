@@ -27,7 +27,6 @@ def solve_maze(maze: Maze) -> str:
     Raises:
         GenerationError: If the exit cannot be reached from the entry.
     """
-    # cell -> (previous cell, letter of the step that arrived here)
     came_from: dict[Coord, tuple[Coord, str]] = {}
     visited: set[Coord] = {maze.entry}
     queue: deque[Coord] = deque([maze.entry])

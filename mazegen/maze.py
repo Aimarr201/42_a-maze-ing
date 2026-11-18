@@ -10,20 +10,7 @@ Each cell is an integer where every bit says if a wall is CLOSED:
 So 15 (0b1111) is a cell with the four walls closed and 0 is a cell
 with no walls at all. This is also the format of the output file.
 """
-"""Estructura de datos del laberinto: una cuadrícula de celdas codificadas con bits de muros.
-
-Cada celda es un número entero donde cada bit indica si un muro está CERRADO:
-
-    bit 0 (valor 1) -> Muro Norte
-    bit 1 (valor 2) -> Muro Este
-    bit 2 (valor 4) -> Muro Sur
-    bit 3 (valor 8) -> Muro Oeste
-
-Por lo tanto, 15 (0b1111) es una celda con los cuatro muros cerrados y 0 es una
-celda sin muros. Este es también el formato del archivo de salida.
-"""
 from collections import deque
-
 import os
 from pathlib import Path
 
@@ -31,7 +18,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from mazegen.errors import DataValidationError
 
-Coord = tuple[int, int]  # (x, y): x = column, y = row
+Coord = tuple[int, int]
 
 NORTH = 1
 EAST = 2
@@ -39,7 +26,6 @@ SOUTH = 4
 WEST = 8
 ALL_WALLS = 15
 
-# letter -> (dx, dy, wall bit in this cell, wall bit in the neighbour)
 DIRS: dict[str, tuple[int, int, int, int]] = {
     "N": (0, -1, NORTH, SOUTH),
     "E": (1, 0, EAST, WEST),
@@ -51,29 +37,16 @@ DIRS: dict[str, tuple[int, int, int, int]] = {
 class Maze(BaseModel):
     """A maze grid.
 
-        Attributes:
-            width: Number of columns.
-            height: Number of rows.
-            cells: ``cells[y][x]`` is the wall bits of the cell (x, y).
-            entry: Coordinates of the entry cell.
-            exit: Coordinates of the exit cell.
-            pattern_cells: Cells that draw the "42" (always fully closed).
-            seed: Seed used to generate the maze.
-            perfect: Whether the generated maze is perfect.
-            output_file: File used to export the maze.
-        """
-    """Una cuadrícula de laberinto.
-
-    Atributos:
-        width: Número de columnas.
-        height: Número de filas.
-        cells: ``cells[y][x]`` son los bits de los muros de la celda (x, y).
-        entry: Coordenadas de la celda de entrada.
-        exit: Coordenadas de la celda de salida.
-        pattern_cells: Celdas que dibujan el "42" (siempre completamente cerradas).
-        seed: Semilla utilizada para generar el laberinto.
-        perfect: Indica si el laberinto generado es perfecto.
-        output_file: Archivo para exportar el laberinto.
+    Attributes:
+        width: Number of columns.
+        height: Number of rows.
+        cells: ``cells[y][x]`` is the wall bits of the cell (x, y).
+        entry: Coordinates of the entry cell.
+        exit: Coordinates of the exit cell.
+        pattern_cells: Cells that draw the "42" (always fully closed).
+        seed: Seed used to generate the maze.
+        perfect: Whether the generated maze is perfect.
+        output_file: File used to export the maze.
     """
     width: int
     height: int
@@ -88,19 +61,36 @@ class Maze(BaseModel):
 
     @model_validator(mode="after")
     def validate_model(self) -> "Maze":
+        """Validate maze configuration and initialize the wall grid.
+
+        Returns:
+            The validated maze instance.
+
+        Raises:
+            DataValidationError: If dimensions, coordinates, algorithm, or
+                output-file settings are invalid.
+        """
         errors: list[str] = []
 
         if not (5 <= self.width <= 50):
-            errors.append(f"Width must be between 5 and 50 (got {self.width}).")
+            errors.append(
+                f"Width must be between 5 and 50 (got {self.width})."
+            )
 
         if not (5 <= self.height <= 50):
-            errors.append(f"Height must be between 5 and 50 (got {self.height}).")
+            errors.append(
+                f"Height must be between 5 and 50 (got {self.height})."
+            )
 
-        if not (0 <= self.entry[0] < self.width and 0 <= self.entry[1] < self.height):
-            errors.append(f"Entry coordinates {self.entry} are out of bounds.")
+        if not self.in_bounds(self.entry):
+            errors.append(
+                f"Entry coordinates {self.entry} are out of bounds."
+            )
 
-        if not (0 <= self.exit[0] < self.width and 0 <= self.exit[1] < self.height):
-            errors.append(f"Exit coordinates {self.exit} are out of bounds.")
+        if not self.in_bounds(self.exit):
+            errors.append(
+                f"Exit coordinates {self.exit} are out of bounds."
+            )
 
         if self.entry == self.exit:
             errors.append("Entry and exit coordinates cannot be the same.")
@@ -111,22 +101,31 @@ class Maze(BaseModel):
                 f"(got {self.algorithm!r})."
             )
 
-        self.cells = [[ALL_WALLS for _ in range(self.width)] for _ in range(self.height)]
+        self.cells = [
+            [ALL_WALLS for _ in range(self.width)] for _ in range(self.height)
+        ]
 
         for y, row in enumerate(self.cells):
             for x, cell in enumerate(row):
                 if cell < 0 or cell > ALL_WALLS:
-                    errors.append(f"Cell ({x}, {y}) has an invalid wall mask: {cell}.")
+                    errors.append(
+                        f"Cell ({x}, {y}) has an invalid wall mask: {cell}."
+                    )
 
         if "../" in str(self.output_file):
-            errors.append("Output file path cannot contain parent traversal '../'.")
+            errors.append(
+                "Output file path cannot contain parent traversal '../'."
+            )
 
         if not self.output_file.endswith(".txt"):
             errors.append("Output file must have a valid extension .txt.")
         else:
             file_path = Path(self.output_file)
             if file_path.exists() and not os.access(file_path, os.W_OK):
-                errors.append(f"Output file '{self.output_file}' exists but is not writable.")
+                errors.append(
+                    f"Output file '{self.output_file}' exists "
+                    "but not writable."
+                )
 
         if errors:
             raise DataValidationError(errors)
@@ -134,7 +133,15 @@ class Maze(BaseModel):
         return self
 
     def in_bounds(self, coord: Coord) -> bool:
-        """Tell if a coordinate is inside the grid."""
+        """Check whether a coordinate identifies a playable grid position.
+
+        Args:
+            coord: Tuple containing the horizontal and vertical indexes.
+
+        Returns:
+            ``True`` when both indexes are greater than or equal to zero and
+            strictly smaller than the maze dimensions.
+        """
         x, y = coord
         return 0 <= x < self.width and 0 <= y < self.height
 
@@ -147,7 +154,16 @@ class Maze(BaseModel):
         return (coord[0] + dx, coord[1] + dy)
 
     def neighbors(self, coord: Coord) -> list[tuple[str, Coord]]:
-        """Return every neighbour inside the grid, walls ignored."""
+        """Return all in-bounds neighboring coordinates and directions.
+
+        Args:
+            coord: Coordinate from which neighboring cells are calculated.
+
+        Returns:
+            A list of ``(direction, coordinate)`` pairs for north, east, south,
+            and west neighbors that remain inside the grid.  Wall state is not
+            considered by this method.
+        """
         result: list[tuple[str, Coord]] = []
         for direction in DIRS:
             other = self.neighbor(coord, direction)
@@ -156,16 +172,32 @@ class Maze(BaseModel):
         return result
 
     def has_wall(self, coord: Coord, direction: str) -> bool:
-        """Tell if the cell has a closed wall on the given side."""
+        """Check whether a wall is closed on one side of a cell.
+
+        Args:
+            coord: Coordinate of the cell to inspect.
+            direction: One of N, E, S, or W.
+
+        Returns:
+            ``True`` when the corresponding wall bit is set in the cell.
+        """
         bit = DIRS[direction][2]
         return bool(self.cells[coord[1]][coord[0]] & bit)
 
     def remove_wall(self, coord: Coord, direction: str) -> None:
-        """Open the wall between a cell and its neighbour (both sides).
+        """Open a wall between a cell and its neighboring cell.
+
+        Args:
+            coord: Coordinate of the first cell whose wall should be opened.
+            direction: Cardinal direction identifying the neighboring cell.
+
+        Side Effects:
+            Clears the matching wall bit in both adjacent cells.  This keeps
+            passage metadata consistent for east-west and north-south pairs.
 
         Raises:
-            ValueError: If the neighbour is outside the maze, because
-                the external border must always stay closed.
+            ValueError: If ``direction`` points outside the maze.  External
+                border walls must always remain closed.
         """
         other = self.neighbor(coord, direction)
         if not self.in_bounds(other):
@@ -175,23 +207,39 @@ class Maze(BaseModel):
         self.cells[other[1]][other[0]] &= ~theirs
 
     def add_wall(self, coord: Coord, direction: str) -> None:
-        """Close the wall between a cell and its neighbour (both sides)."""
+        """Close a wall between a cell and an in-bounds neighboring cell.
+
+        Args:
+            coord: Coordinate of the cell whose wall will be closed.
+            direction: One of N, E, S, or W.
+
+        Side Effects:
+            Updates both adjacent wall bits.  Calls toward an external border
+            do not update any cell because border walls cannot be moved.
+        """
         other = self.neighbor(coord, direction)
         if not self.in_bounds(other):
-            return  # the border is already closed
+            return
         _, _, mine, theirs = DIRS[direction]
         self.cells[coord[1]][coord[0]] |= mine
         self.cells[other[1]][other[0]] |= theirs
 
     def open_neighbors(self, coord: Coord) -> list[tuple[str, Coord]]:
-        """Return the neighbours reachable without crossing a wall."""
+        """Return neighboring cells reachable through open walls.
+
+        Args:
+            coord: Coordinate of the cell whose passages are inspected.
+
+        Returns:
+            A list of ``(direction, coordinate)`` pairs for in-bounds
+            neighbors with no closed wall between the cells.
+        """
         result: list[tuple[str, Coord]] = []
         for direction in DIRS:
             other = self.neighbor(coord, direction)
             if self.in_bounds(other) and not self.has_wall(coord, direction):
                 result.append((direction, other))
         return result
-
 
     def has_valid_layout(self) -> bool:
         """Return whether the maze satisfies its layout constraints.
@@ -324,5 +372,10 @@ class Maze(BaseModel):
         return True
 
     def to_hex_rows(self) -> list[str]:
-        """Return one hexadecimal string per row (output file format)."""
+        """Encode the maze wall grid as one hexadecimal string per row.
+
+        Returns:
+            A list whose entries correspond to grid rows from top to bottom.
+            Each integer wall mask is formatted as a hexadecimal digit.
+        """
         return ["".join(f"{cell:X}" for cell in row) for row in self.cells]

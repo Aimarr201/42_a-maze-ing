@@ -7,12 +7,14 @@ running the main event loop that ties keyboard input to maze actions.
 It is intentionally separate from ``display.py``, which owns all
 rendering logic (canvas building, colour painting, frame output).
 """
+import select
 import sys
 import time
+from typing import TypedDict
 
 from mazegen.exporter import export_maze
 from mazegen.generator import generate
-from mazegen.maze import ALL_WALLS
+from mazegen.maze import Maze
 from mazegen.pattern import apply_pattern_42
 from mazegen.solver import solve_maze
 
@@ -27,17 +29,50 @@ from display import (
 )
 
 
-def _read_key() -> str:
-    """Read a single keypress from standard input.
+PATTERN_WARNING = (
+    "Pattern '42' cannot be placed in this maze, generating without it."
+)
 
-    When a timeout is provided, the function returns an empty string if no key is
-    pressed before it expires. This lets the UI automatically clear transient
-    status messages after a few seconds.
+
+class StatusState(TypedDict):
+    """Represent a temporary status message in the interactive menu.
+
+    The text field contains the message currently displayed beneath the maze.
+    The deadline field stores the monotonic clock timestamp at which the
+    message should be removed.  Both fields are kept together so that all
+    menu actions can update status information consistently.
+
+    Attributes:
+        text: The status message currently visible to the user.
+        deadline: The monotonic time at which ``text`` expires.
+    """
+
+    text: str
+    deadline: float
+
+
+def _read_key(timeout: float | None = None) -> str:
+    """Read one menu command from standard input with timeout support.
+
+    Interactive terminals use raw mode and ``select`` to capture a single
+    character or an escape sequence without waiting for Enter.  Non-interactive
+    input is read line by line, which is useful for automated tests and piped
+    commands.  If terminal handling fails, the function falls back to
+    Python's normal line input.
+
+    Args:
+        timeout: Maximum seconds to wait for input.  ``None`` waits until input
+            is available.  Zero performs a non-blocking check.
+
+    Returns:
+        One character, the first character of an input line, or an escape
+        sequence.  An empty string means that the timeout expired, while "7"
+        represents the quit action when input reaches end-of-file.
     """
     if not sys.stdin.isatty():
         line = sys.stdin.readline()
         if not line:
-            return "6"
+            return "7"
         return line.strip()[:1]
 
     try:
@@ -49,14 +84,18 @@ def _read_key() -> str:
         try:
             tty.setraw(fd)
 
+            if timeout is not None:
+                rlist, _, _ = select.select([sys.stdin], [], [], timeout)
+                if not rlist:
+                    return ""
+
             ch = sys.stdin.read(1)
             if ch == "\033":
-                import select
                 rlist, _, _ = select.select([sys.stdin], [], [], 0.05)
                 if rlist:
                     sequence = ch + sys.stdin.read(2)
                     return sequence
-                return ""
+                return ch
             return ch
         finally:
             termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
@@ -65,11 +104,21 @@ def _read_key() -> str:
             line = input()
             return line.strip()[:1]
         except (EOFError, KeyboardInterrupt):
-            return "6"
+            return "7"
 
 
 def pick_menu(is_generated: bool, animate: bool, show_path: bool) -> str:
-    """Return the right menu string based on current state."""
+    """Build the interactive menu line for the maze's current state.
+
+    Args:
+        is_generated: Whether a maze has already been generated.
+        animate: Whether generation animation is currently enabled.
+        show_path: Whether the shortest path should be displayed.
+
+    Returns:
+        The complete menu text, including numbered actions and current state
+        labels for path and animation options.
+    """
     action = "Hide path" if show_path else "Show path"
     state = "ON" if animate else "OFF"
     label = "New maze" if is_generated else "Generate"
@@ -79,40 +128,40 @@ def pick_menu(is_generated: bool, animate: bool, show_path: bool) -> str:
     )
 
 
-def set_status_message(state: dict[str, str | float], message: str) -> None:
-    """Set a transient status message that lasts 4 seconds."""
+def set_status_message(state: StatusState, message: str) -> None:
+    """Set a temporary status message and give it a four-second lifetime.
+
+    Args:
+        state: Mutable status dictionary associated with the interactive loop.
+        message: Human-readable text to display beneath the maze and menu.
+    """
     state["text"] = message
     state["deadline"] = time.monotonic() + 4.0
 
 
-def update_status_message(state: dict[str, str | float]) -> str:
-    """Clear the message once its timeout has expired and return its text."""
+def update_status_message(state: StatusState) -> str:
+    """Remove an expired status message and return the remaining text.
+
+    Args:
+        state: Mutable status dictionary containing the text and deadline.
+
+    Returns:
+        The current status text, or an empty string once the deadline expires.
+    """
     if state["text"] and time.monotonic() >= state["deadline"]:
         state["text"] = ""
         state["deadline"] = 0.0
-    return str(state["text"])
+    return state["text"]
 
 
 def _do_generate(
-    maze,
+    maze: Maze,
     options: RenderOptions,
     animate: bool,
 ) -> bool:
-    """Reset cells, (re)apply the 42 pattern, and generate the maze.
-
-    Applies the pattern before generating so the generator can treat
-    those cells as permanently blocked.
-
-    Returns:
-        True if the pattern was applied, False otherwise.
-    """
-    maze.cells = [
-        [ALL_WALLS for _ in range(maze.width)] for _ in range(maze.height)
-    ]
+    """Generate the maze and report whether the 42 pattern was placed."""
     maze.pattern_cells = set()
-
     pattern_applied = apply_pattern_42(maze)
-
     if sys.stdout.isatty() and animate:
         animate_generation(maze, options)
     else:
@@ -122,7 +171,7 @@ def _do_generate(
 
 
 def interactive_loop(
-    maze,
+    maze: Maze,
     options: RenderOptions | None = None,
     initial_path: str = "",
     is_generated: bool = False,
@@ -138,52 +187,52 @@ def interactive_loop(
         initial_path: Precomputed path string.
         is_generated: Whether the maze has already been generated.
     """
-
+    opts: RenderOptions = (
+        options
+        if options is not None
+        else RenderOptions(use_color=supports_color())
+    )
 
     if not sys.stdin.isatty():
         if not is_generated:
-            maze.cells = [
-                [ALL_WALLS for _ in range(maze.width)]
-                for _ in range(maze.height)
-            ]
             maze.pattern_cells = set()
             if not apply_pattern_42(maze):
-                sys.stderr.write(
-                    "Pattern '42' cannot be placed in this maze size; "
-                    "generating without it.\n"
-                )
+                print(PATTERN_WARNING, file=sys.stderr)
             generate(maze)
             initial_path = solve_maze(maze)
             export_maze(maze, initial_path)
-        content = render_maze(maze, options, path=initial_path)
+        content = render_maze(maze, opts, path=initial_path)
         sys.stdout.write(f"{content}\n")
         sys.stdout.flush()
         return
 
     current_path = initial_path
     animate = True
-    menu = pick_menu(is_generated, animate, options.show_path)
 
-    if options.use_color and sys.stdout.isatty():
+    if opts.use_color and sys.stdout.isatty():
         sys.stdout.write(CLEAR_SCREEN)
         sys.stdout.flush()
 
-    status = {"text": "", "deadline": 0.0}
-    message = ""
+    status: StatusState = {"text": "", "deadline": 0.0}
     while True:
         message = update_status_message(status)
+        menu = pick_menu(is_generated, animate, opts.show_path)
 
         display_frame(
-            maze, options, path=current_path, message=message, menu=menu
+            maze, opts, path=current_path, message=message, menu=menu
         )
 
+        timeout = None
+        if status["text"]:
+            remaining = status["deadline"] - time.monotonic()
+            timeout = max(0.0, remaining)
+
         try:
-            key = _read_key()
+            key = _read_key(timeout)
         except KeyboardInterrupt:
             break
 
         if key == "":
-            message = update_status_message(status)
             continue
         if key.startswith("\x1b"):
             continue
@@ -192,57 +241,47 @@ def interactive_loop(
             if is_generated:
                 maze.seed = None
 
-            pattern_applied = _do_generate(maze, options, animate)
-
+            pattern_applied = _do_generate(maze, opts, animate)
             current_path = solve_maze(maze)
             export_maze(maze, current_path)
             is_generated = True
-            menu = pick_menu(is_generated, animate, options.show_path)
             if pattern_applied:
                 set_status_message(status, "Maze generated!")
             else:
                 set_status_message(
                     status,
-                    "Maze generated! Pattern '42' cannot be placed in this "
-                    "maze size; generating without it.",
+                    f"Maze generated! {PATTERN_WARNING}",
                 )
-            message = status["text"]
         elif key in ("2"):
             if not is_generated:
-                set_status_message(status, "Please generate the maze first [1]!")
-                message = status["text"]
+                set_status_message(
+                    status, "Please generate the maze first [1]!"
+                )
             else:
-                options.show_path = not options.show_path
-                menu = pick_menu(is_generated, animate, options.show_path)
-                status_text = "ON" if options.show_path else "OFF"
+                opts.show_path = not opts.show_path
+                status_text = "ON" if opts.show_path else "OFF"
                 set_status_message(status, f"Path: {status_text}")
-                message = status["text"]
         elif key in ("3"):
-            options.wall_color = get_next_color(
-                options.wall_color,
-                {options.pattern_color, options.path_color},
+            opts.wall_color = get_next_color(
+                opts.wall_color,
+                {opts.pattern_color, opts.path_color},
             )
-            set_status_message(status, f"Wall color: {options.wall_color}")
-            message = status["text"]
+            set_status_message(status, f"Wall color: {opts.wall_color}")
         elif key == "4":
-            options.pattern_color = get_next_color(
-                options.pattern_color,
-                {options.wall_color, options.path_color},
+            opts.pattern_color = get_next_color(
+                opts.pattern_color,
+                {opts.wall_color, opts.path_color},
             )
-            set_status_message(status, f"42 color: {options.pattern_color}")
-            message = status["text"]
+            set_status_message(status, f"42 color: {opts.pattern_color}")
         elif key in ("5"):
-            options.path_color = get_next_color(
-                options.path_color,
-                {options.wall_color, options.pattern_color},
+            opts.path_color = get_next_color(
+                opts.path_color,
+                {opts.wall_color, opts.pattern_color},
             )
-            set_status_message(status, f"Path color: {options.path_color}")
-            message = status["text"]
+            set_status_message(status, f"Path color: {opts.path_color}")
         elif key in ("6"):
             animate = not animate
             status_text = "ON" if animate else "OFF"
-            menu = pick_menu(is_generated, animate, options.show_path)
             set_status_message(status, f"Animation: {status_text}")
-            message = status["text"]
         elif key in ("7", "\x03", "\x04", "\033"):
             break

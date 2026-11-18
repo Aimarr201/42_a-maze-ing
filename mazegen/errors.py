@@ -1,13 +1,23 @@
-"""Custom exceptions used by the maze project."""
+"""Custom exception types used throughout the maze project."""
 
 
 class MazeError(Exception):
     """Base class for every error raised on purpose by this project."""
 
 
-class DataValidationError(Exception):
-    """Excepción personalizada de validacion de datos."""
+class DataValidationError(MazeError):
+    """Represent one or more configuration and model validation failures.
+
+    Attributes:
+        errors: Individual validation messages collected by a validator.
+    """
+
     def __init__(self, errors: list[str]):
+        """Initialize the error with a list of validation messages.
+
+        Args:
+            errors: Validation messages to include in the exception.
+        """
         self.errors = errors
 
         formatted_message = "Config error:\n" + "\n".join(
@@ -17,4 +27,8 @@ class DataValidationError(Exception):
 
 
 class GenerationError(MazeError):
-    """The maze cannot be generated with the given parameters."""
+    """Represent a failure to generate or solve a maze with given parameters.
+
+    This exception is raised when generation cannot produce a valid layout
+    within the retry limit or when a solver cannot reach the requested exit.
+    """

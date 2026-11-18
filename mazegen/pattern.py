@@ -4,17 +4,15 @@ from collections import deque
 
 from mazegen.maze import ALL_WALLS, Coord, Maze
 
-# "X" = closed cell that belongs to the pattern, "." = normal cell.
-# The digits are 3 cells wide, with one free column between them.
 DIGIT_4 = ("X.X", "X.X", "XXX", "..X", "..X")
 DIGIT_2 = ("XXX", "..X", "XXX", "X..", "XXX")
 PATTERN_ROWS = tuple(f"{a}.{b}" for a, b in zip(DIGIT_4, DIGIT_2))
-PATTERN_WIDTH = len(PATTERN_ROWS[0])  # 7
-PATTERN_HEIGHT = len(PATTERN_ROWS)  # 5
+PATTERN_WIDTH = len(PATTERN_ROWS[0])
+PATTERN_HEIGHT = len(PATTERN_ROWS)
 
 
 def pattern_42_cells(maze: Maze) -> set[Coord] | None:
-    """Return the cells of the "42" centred in the maze.
+    """Calculate the coordinates occupied by a centred textual "42" pattern.
 
     The free column between the 4 and the 2 is placed on the central cell
     (width // 2, height // 2), so the centre of the maze is never closed.

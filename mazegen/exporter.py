@@ -1,4 +1,9 @@
+"""Maze export.
 
+This module serializes a generated maze in the text format required by the
+project.  It writes wall masks as hexadecimal rows, followed by a blank line,
+the entry and exit coordinates, and the complete solution direction string.
+"""
 from mazegen.maze import Maze
 
 
