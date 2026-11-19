@@ -53,7 +53,7 @@ def _make_rng(maze: Maze) -> random.Random:
 
 
 def _wall_count(maze: Maze, coord: Coord) -> int:
-    """Number of closed walls of a cell."""
+    """Return the number of closed walls of a cell."""
     return maze.cells[coord[1]][coord[0]].bit_count()
 
 
@@ -138,8 +138,11 @@ def _prim(maze: Maze, rng: random.Random) -> Iterator[Step]:
 
 
 def _opens_big_area(maze: Maze, coord: Coord, direction: str) -> bool:
-    """Tell if the opened wall between coord and its neighbour leaves a
-    fully open 2x2 block (a wide area, not a corridor)."""
+    """Check whether opening a wall leaves a fully open 2×2 block.
+
+    Return True if removing the wall between *coord* and its neighbour in
+    *direction* would create a wide area (not a corridor).
+    """
     x, y = coord
     if direction in ("E", "W"):
         left = x if direction == "E" else x - 1

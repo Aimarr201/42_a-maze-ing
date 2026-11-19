@@ -12,7 +12,7 @@ class DataValidationError(MazeError):
         errors: Individual validation messages collected by a validator.
     """
 
-    def __init__(self, errors: list[str]):
+    def __init__(self, errors: list[str]) -> None:
         """Initialize the error with a list of validation messages.
 
         Args:
