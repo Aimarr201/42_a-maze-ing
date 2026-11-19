@@ -260,3 +260,5 @@ Durante el desarrollo se emplearon herramientas de Inteligencia Artificial de fo
 - **Múltiples algoritmos intercambiables:** el generador soporta `backtracker` y `prim`, seleccionables con la clave `ALGORITHM` del fichero de configuración.
 - **Animación de la generación:** la interfaz muestra paso a paso cómo se va construyendo el laberinto y permite activarla o desactivarla con la tecla `6`.
 - **Modo trenzado:** en `PERFECT=False` el laberinto se genera sin callejones sin salida, limitando cada celda a un máximo de dos paredes cerradas.
+- **Batería de tests:** se han implementado tests automatizados con `pytest` para validar el generador, el solver, el parser de entrada y la visualización.
+- **Ayuda del Makefile:** se ha añadido una regla `help` para listar y describir de forma rápida los comandos disponibles del proyecto.
