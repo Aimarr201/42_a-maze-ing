@@ -106,6 +106,7 @@ El fichero de salida tiene este formato:
 3. Coordenadas de la entrada (`x,y`).
 4. Coordenadas de la salida (`x,y`).
 5. Camino más corto usando únicamente las letras `N`, `E`, `S`, `W`.
+6. Una línea en blanco y la semilla utilizada para generar ese laberinto, por ejemplo `seed=42`.
 
 Todas las líneas, incluida la última, terminan con un salto de línea. Cada dígito codifica las paredes **cerradas** de la celda con estos bits:
 
