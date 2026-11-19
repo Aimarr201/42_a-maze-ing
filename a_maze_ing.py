@@ -43,8 +43,15 @@ def parse_config(config_path: str) -> dict[str, str]:
                         f"Error: Invalid configuration format on line "
                         f"{line_number}: '{line}'")
 
-                key = line.split("=")[0].upper().strip()
-                value = line.split("=")[1].strip()
+                key, value = line.split("=", 1)
+                key = key.upper().strip()
+                value = value.strip()
+
+                if not key:
+                    raise ValueError(
+                        f"Error: Empty key on line "
+                        f"{line_number}: '{line_content.strip()}'")
+
                 config[key] = value
 
     except FileNotFoundError as error:
@@ -76,6 +83,7 @@ def build_maze(config: dict[str, str]) -> Maze:
         "HEIGHT": "Height",
         "ENTRY": "Entry",
         "EXIT": "Exit",
+        "PERFECT": "Perfect",
         "OUTPUT_FILE": "Output file",
     }
     missing = []
@@ -99,13 +107,17 @@ def build_maze(config: dict[str, str]) -> Maze:
     entry_raw = (int(entry_parts[0].strip()), int(entry_parts[1].strip()))
     exit_raw = (int(exit_parts[0].strip()), int(exit_parts[1].strip()))
 
-    raw_perfect = config.get("PERFECT")
-    if raw_perfect is None:
-        perfect_value = "true"
-    else:
-        perfect_value = raw_perfect.strip().lower()
-    if perfect_value == "":
-        perfect_value = "true"
+    accepted_true = ("true", "1", "yes")
+    accepted_false = ("false", "0", "no")
+    accepted_perfect = accepted_true + accepted_false
+
+    perfect_value = config["PERFECT"].strip().lower()
+    if perfect_value not in accepted_perfect:
+        raise DataValidationError(
+            [f"Perfect must be a boolean value "
+             f"({', '.join(accepted_perfect)}) "
+             f"(got '{config['PERFECT'].strip()}')."]
+        )
 
     algorithm = config.get("ALGORITHM", "backtracker").strip().lower()
 
@@ -115,7 +127,7 @@ def build_maze(config: dict[str, str]) -> Maze:
         entry=(entry_raw[0], entry_raw[1]),
         exit=(exit_raw[0], exit_raw[1]),
         output_file=config["OUTPUT_FILE"],
-        perfect=perfect_value in ("true", "1", "yes"),
+        perfect=perfect_value in accepted_true,
         algorithm=algorithm,
         seed=seed,
     )

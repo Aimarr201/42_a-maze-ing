@@ -91,13 +91,13 @@ def test_parse_config_normalizes_keys_to_uppercase(tmp_path: Path) -> None:
 
 
 def test_parse_config_keeps_values_after_equals(tmp_path: Path) -> None:
-    """Test that equals signs after the key remain in the value."""
+    """Test that equals signs after the first one remain in the value."""
     path = write_config(
         tmp_path / "config.txt",
         "OUTPUT_FILE=maze=backup.txt\n",
     )
 
-    assert parse_config(str(path))["OUTPUT_FILE"] == "maze"
+    assert parse_config(str(path))["OUTPUT_FILE"] == "maze=backup.txt"
 
 
 def test_parse_config_last_duplicate_key_wins(tmp_path: Path) -> None:
@@ -112,6 +112,14 @@ def test_parse_config_rejects_a_line_without_equals(tmp_path: Path) -> None:
     path = write_config(tmp_path / "config.txt", "WIDTH 20\n")
 
     with pytest.raises(ValueError, match="line 1"):
+        parse_config(str(path))
+
+
+def test_parse_config_rejects_empty_key(tmp_path: Path) -> None:
+    """Test rejection of a line whose key is empty (e.g. '=value')."""
+    path = write_config(tmp_path / "config.txt", "=some_value\n")
+
+    with pytest.raises(ValueError, match="Empty key"):
         parse_config(str(path))
 
 
@@ -176,12 +184,23 @@ def test_build_maze_accepts_true_values(value: str) -> None:
     assert build_maze(config).perfect is True
 
 
-@pytest.mark.parametrize("value", ["false", "FALSE", "0", "no", "anything"])
-def test_build_maze_treats_other_perfect_values_as_false(value: str) -> None:
-    """Test false and unknown values for the perfect setting."""
+@pytest.mark.parametrize("value", ["false", "FALSE", "0", "no"])
+def test_build_maze_treats_false_perfect_values_as_false(value: str) -> None:
+    """Test recognized false values for the perfect setting."""
     config = {**VALID_CONFIG, "PERFECT": value}
 
     assert build_maze(config).perfect is False
+
+
+@pytest.mark.parametrize("value", ["anything", "Trsue", "fals", "oui", ""])
+def test_build_maze_rejects_unrecognized_perfect_values(
+    value: str,
+) -> None:
+    """Test that unrecognized values for PERFECT are rejected."""
+    config = {**VALID_CONFIG, "PERFECT": value}
+
+    with pytest.raises(DataValidationError, match="boolean value"):
+        build_maze(config)
 
 
 def test_build_maze_rejects_all_missing_required_fields() -> None:
@@ -189,14 +208,15 @@ def test_build_maze_rejects_all_missing_required_fields() -> None:
     with pytest.raises(DataValidationError) as error:
         build_maze({})
 
-    assert len(error.value.errors) == 5
+    assert len(error.value.errors) == 6
     assert "Width is required" in str(error.value)
+    assert "Perfect is required" in str(error.value)
     assert "Output file is required" in str(error.value)
 
 
 @pytest.mark.parametrize(
     "field",
-    ["WIDTH", "HEIGHT", "ENTRY", "EXIT", "OUTPUT_FILE"],
+    ["WIDTH", "HEIGHT", "ENTRY", "EXIT", "PERFECT", "OUTPUT_FILE"],
 )
 def test_build_maze_rejects_blank_required_fields(field: str) -> None:
     """Test rejection of blank required configuration fields."""
@@ -215,11 +235,12 @@ def test_build_maze_rejects_non_integer_dimensions(field: str) -> None:
         build_maze(config)
 
 
-def test_build_maze_defaults_perfect_to_true_when_missing() -> None:
-    """Test that a missing perfect setting defaults to true."""
+def test_build_maze_rejects_missing_perfect_key() -> None:
+    """Test that a missing PERFECT key is rejected as a required field."""
     config = {k: v for k, v in VALID_CONFIG.items() if k != "PERFECT"}
 
-    assert build_maze(config).perfect is True
+    with pytest.raises(DataValidationError, match="Perfect is required"):
+        build_maze(config)
 
 
 @pytest.mark.parametrize(
