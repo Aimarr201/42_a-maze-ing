@@ -432,12 +432,7 @@ class MazeGenerator:
         return self.solution
 
     def export(self) -> None:
-        """Export the maze and its solution to the configured output file.
-
-        If ``solve`` has not been called yet, it is called automatically.
-        """
+        """Solve the current maze and write it with its shortest path."""
         from mazegen.exporter import export_maze
 
-        if not self.solution:
-            self.solve()
-        export_maze(self.maze, self.solution)
+        export_maze(self.maze, self.solve())
