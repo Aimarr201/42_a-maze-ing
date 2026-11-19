@@ -323,3 +323,121 @@ def generate(
     """
     for _ in generate_steps(maze, loop_ratio, max_attempts=max_attempts):
         pass
+
+
+class MazeGenerator:
+    """Coordinate maze creation, pattern placement, solving and export.
+
+    This class wraps every generation step into a single reusable object
+    that can be instantiated with custom parameters and used from any
+    external project that imports the ``mazegen`` package.
+
+    Attributes:
+        maze: The underlying ``Maze`` model.
+        solution: The solution path after generation, or an empty string.
+    """
+
+    def __init__(
+        self,
+        width: int,
+        height: int,
+        entry: Coord,
+        exit: Coord,
+        output_file: str,
+        *,
+        perfect: bool = True,
+        algorithm: str = "backtracker",
+        seed: int | None = None,
+        loop_ratio: float = 0.1,
+        max_attempts: int = 100,
+    ) -> None:
+        """Create a generator with the given maze parameters.
+
+        Args:
+            width: Number of columns (5–50).
+            height: Number of rows (5–50).
+            entry: Coordinates of the entry cell.
+            exit: Coordinates of the exit cell.
+            output_file: Destination path for the exported maze.
+            perfect: True for a perfect (no-loop) maze, False for Pac-Man.
+            algorithm: ``"backtracker"`` or ``"prim"``.
+            seed: Optional seed for reproducible generation.
+            loop_ratio: Fraction of walls opened in non-perfect mode.
+            max_attempts: Maximum retries before raising an error.
+        """
+        self.maze = Maze(
+            width=width,
+            height=height,
+            entry=entry,
+            exit=exit,
+            output_file=output_file,
+            perfect=perfect,
+            algorithm=algorithm,
+            seed=seed,
+        )
+        self._loop_ratio = loop_ratio
+        self._max_attempts = max_attempts
+        self.solution: str = ""
+
+    def apply_pattern(self) -> bool:
+        """Place the '42' pattern in the centre of the maze.
+
+        Returns:
+            True if the pattern was applied, False if it could not fit.
+        """
+        from mazegen.pattern import apply_pattern_42
+
+        return apply_pattern_42(self.maze)
+
+    def generate(self) -> None:
+        """Generate the maze, retrying until a valid layout is produced.
+
+        Raises:
+            GenerationError: If no valid layout is achieved within the
+                configured number of attempts.
+        """
+        generate(
+            self.maze,
+            loop_ratio=self._loop_ratio,
+            max_attempts=self._max_attempts,
+        )
+
+    def generate_steps(self) -> Iterator[Step]:
+        """Generate the maze step by step for animation.
+
+        Yields:
+            One ``Step`` per change applied to the maze grid.
+
+        Raises:
+            GenerationError: If no valid layout is achieved.
+        """
+        yield from generate_steps(
+            self.maze,
+            loop_ratio=self._loop_ratio,
+            max_attempts=self._max_attempts,
+        )
+
+    def solve(self) -> str:
+        """Find the shortest path from entry to exit and store it.
+
+        Returns:
+            The solution as a string of N, E, S, W letters.
+
+        Raises:
+            GenerationError: If the exit is unreachable.
+        """
+        from mazegen.solver import solve_maze
+
+        self.solution = solve_maze(self.maze)
+        return self.solution
+
+    def export(self) -> None:
+        """Export the maze and its solution to the configured output file.
+
+        If ``solve`` has not been called yet, it is called automatically.
+        """
+        from mazegen.exporter import export_maze
+
+        if not self.solution:
+            self.solve()
+        export_maze(self.maze, self.solution)

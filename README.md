@@ -31,13 +31,14 @@ El motor de generación vive en un paquete independiente, `mazegen`, desacoplado
 | `make install` | Crea el entorno virtual e instala las dependencias. |
 | `make run` | Ejecuta `a_maze_ing.py` con `config.txt`. |
 | `make debug` | Ejecuta el programa con el depurador `pdb`. |
-| `make build` | Genera el paquete `mazegen-*.whl` y lo copia a la raíz del repositorio. |
+| `make build` | Genera los paquetes `mazegen-*.whl` y `mazegen-*.tar.gz` y los copia a la raíz del repositorio. |
 | `make test` | Lanza la batería de tests con `pytest`. |
 | `make lint` | Ejecuta `flake8` y `mypy` con las opciones del subject. |
 | `make lint-strict` | Ejecuta `flake8` y `mypy --strict`. |
 | `make clean` | Elimina cachés y artefactos temporales. |
 | `make fclean` | Como `clean`, y además elimina el entorno virtual. |
 | `make re` | Limpieza completa y ejecución desde cero. |
+| `make help` | Muestra el listado de comandos disponibles y su descripción. |
 
 ### Ejecución
 
@@ -73,28 +74,28 @@ El fichero `config.txt` contiene una pareja `CLAVE=VALOR` por línea. Las línea
 
 | Clave | Obligatoria | Descripción | Ejemplo |
 | --- | --- | --- | --- |
-| `WIDTH` | Sí | Ancho del laberinto en celdas. | `WIDTH=20` |
-| `HEIGHT` | Sí | Alto del laberinto en celdas. | `HEIGHT=15` |
+| `WIDTH` | Sí | Ancho del laberinto en celdas (entre 5 y 50). | `WIDTH=20` |
+| `HEIGHT` | Sí | Alto del laberinto en celdas (entre 5 y 50). | `HEIGHT=15` |
 | `ENTRY` | Sí | Coordenadas `x,y` de la entrada. | `ENTRY=0,0` |
 | `EXIT` | Sí | Coordenadas `x,y` de la salida. | `EXIT=19,14` |
-| `OUTPUT_FILE` | Sí | Fichero de salida con el laberinto. | `OUTPUT_FILE=maze.txt` |
-| `PERFECT` | Sí | `True` para laberinto perfecto, `False` para modo Pac-Man. | `PERFECT=True` |
+| `OUTPUT_FILE` | Sí | Fichero de salida (debe terminar en `.txt` y no contener `../`). | `OUTPUT_FILE=maze.txt` |
+| `PERFECT` | Sí | Modo de generación: `true/1/yes` (perfecto) o `false/0/no` (Pac-Man). | `PERFECT=true` |
 | `SEED` | No | Semilla entera para obtener un laberinto reproducible. Si se omite, se elige una al azar. | `SEED=42` |
 | `ALGORITHM` | No | Algoritmo de generación: `backtracker` (por defecto) o `prim`. | `ALGORITHM=prim` |
 
-Ejemplo completo (es el `config.txt` que incluye el repositorio):
+Ejemplo completo:
 
 ```
 WIDTH=20 # Maze width
 HEIGHT=15 # Maze height
-ENTRY=1,1 # Entry coordinates
+ENTRY=0,0 # Entry coordinates
 EXIT=19,14 # Exit coordinates
 OUTPUT_FILE=maze.txt # Output filename
 PERFECT=True # Is the maze perfect?
 ALGORITHM=backtracker # backtracker or prim
 ```
 
-Las coordenadas deben estar dentro del laberinto y la entrada y la salida deben ser distintas. Ante un fichero inexistente, sin permisos, mal formado o con valores imposibles, el programa muestra un mensaje de error y termina de forma controlada.
+Las coordenadas deben estar dentro del laberinto y la entrada y la salida deben ser distintas. Ante configuraciones inexistentes, sin permisos, mal formadas o con valores imposibles, el programa finaliza con error e informa del problema por consola.
 
 ### Formato del archivo de salida
 
@@ -133,6 +134,8 @@ Sobre el laberinto perfecto se aplican dos fases:
 1. **Apertura de bucles:** se abre una fracción de las paredes restantes, evitando crear bloques abiertos de 2x2 para que los pasillos no sean demasiado anchos.
 2. **Limitación de paredes:** cada celda debe tener como máximo dos paredes cerradas, de modo que se eliminan los callejones sin salida. Se prefiere abrir paredes que arreglen dos celdas a la vez y que no generen áreas abiertas grandes.
 
+En la validación final del modo no perfecto, se exige al menos dos salidas por celda jugable, con una excepción para celdas forzadas por la vecindad inmediata del patrón "42".
+
 ### El patrón "42"
 
 El "42" ocupa un bloque de 7x5 celdas centrado en el laberinto, formado por celdas totalmente cerradas. Antes de generar el laberinto, esas celdas se marcan como bloqueadas y ningún algoritmo las abre. La columna libre entre el 4 y el 2 pasa por el centro del laberinto, por lo que el centro siempre queda transitable.
@@ -155,7 +158,7 @@ Toda la lógica del generador está en el paquete `mazegen`, sin dependencias de
 | Módulo | Contenido |
 | --- | --- |
 | `maze.py` | Modelo `Maze` (validado con Pydantic): cuadrícula de celdas con bits de paredes, vecinos, apertura y cierre de paredes, validación del layout. |
-| `generator.py` | `generate` y `generate_steps` (generación paso a paso para animar), con los algoritmos *backtracker* y *Prim*, apertura de bucles y limitación de paredes. |
+| `generator.py` | Clase `MazeGenerator` (interfaz principal instanciable) y funciones `generate`/`generate_steps`, con los algoritmos *backtracker* y *Prim*, apertura de bucles y limitación de paredes. |
 | `pattern.py` | Colocación del patrón "42". |
 | `solver.py` | `solve_maze` (BFS) y `path_to_cells`. |
 | `exporter.py` | `export_maze`, que escribe el fichero de salida. |
@@ -163,7 +166,7 @@ Toda la lógica del generador está en el paquete `mazegen`, sin dependencias de
 
 ### Instalación
 
-El paquete se construye con `make build`, que deja el fichero `mazegen-*.whl` en la raíz del repositorio. Para instalarlo en cualquier otro proyecto:
+El paquete se construye con `make build`, que deja en la raíz del repositorio los artefactos `mazegen-*.whl` y `mazegen-*.tar.gz`. Para instalarlo en cualquier otro proyecto:
 
 ```bash
 pip install mazegen-1.0.0-py3-none-any.whl
@@ -173,41 +176,38 @@ pip install mazegen-1.0.0-py3-none-any.whl
 
 ```python
 from mazegen import (
-    Maze,
-    apply_pattern_42,
-    export_maze,
-    generate,
-    solve_maze,
+    MazeGenerator,
 )
 
-# 1. Crear el laberinto con parámetros propios.
-maze = Maze(
+# 1. Instanciar el generador con parámetros propios.
+generator = MazeGenerator(
     width=20,
     height=15,
     entry=(0, 0),
     exit=(19, 14),
     output_file="maze.txt",
     perfect=True,
-    seed=42,               # opcional: resultado reproducible
+    seed=42,                  # opcional: resultado reproducible
     algorithm="backtracker",  # o "prim"
 )
 
 # 2. (Opcional) Colocar el patrón "42" antes de generar.
-apply_pattern_42(maze)
+generator.apply_pattern()
 
 # 3. Generar el laberinto.
-generate(maze)
+generator.generate()
 
 # 4. Obtener la estructura y una solución.
-print(maze.cells)          # cells[y][x]: bits de paredes cerradas
-print(maze.to_hex_rows())  # filas en hexadecimal
-solution = solve_maze(maze)  # por ejemplo "SSEEN..."
+maze = generator.maze
+print(maze.cells)             # cells[y][x]: bits de paredes cerradas
+print(maze.to_hex_rows())     # filas en hexadecimal
+solution = generator.solve()  # por ejemplo "SSEEN..."
 
 # 5. (Opcional) Exportar al formato del subject.
-export_maze(maze, solution)
+generator.export()
 ```
 
-Para animar la generación paso a paso se puede iterar sobre `generate_steps(maze)`: el laberinto queda en un estado dibujable tras cada paso.
+Para animar la generación paso a paso se puede iterar sobre `generator.generate_steps()`: el laberinto queda en un estado dibujable tras cada paso.
 
 ## Gestión del equipo y del proyecto
 
@@ -259,6 +259,6 @@ Durante el desarrollo se emplearon herramientas de Inteligencia Artificial de fo
 
 - **Múltiples algoritmos intercambiables:** el generador soporta `backtracker` y `prim`, seleccionables con la clave `ALGORITHM` del fichero de configuración.
 - **Animación de la generación:** la interfaz muestra paso a paso cómo se va construyendo el laberinto y permite activarla o desactivarla con la tecla `6`.
-- **Modo trenzado:** en `PERFECT=False` el laberinto se genera sin callejones sin salida, limitando cada celda a un máximo de dos paredes cerradas.
+- **Modo trenzado:** en `PERFECT=False` el generador reduce los callejones sin salida y fuerza al menos dos salidas por celda jugable (salvo casos límite junto al patrón "42").
 - **Batería de tests:** se han implementado tests automatizados con `pytest` para validar el generador, el solver, el parser de entrada y la visualización.
 - **Ayuda del Makefile:** se ha añadido una regla `help` para listar y describir de forma rápida los comandos disponibles del proyecto.

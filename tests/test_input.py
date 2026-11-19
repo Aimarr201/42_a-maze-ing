@@ -192,7 +192,7 @@ def test_build_maze_treats_false_perfect_values_as_false(value: str) -> None:
     assert build_maze(config).perfect is False
 
 
-@pytest.mark.parametrize("value", ["anything", "Trsue", "fals", "oui", ""])
+@pytest.mark.parametrize("value", ["anything", "Trsue", "fals", "oui"])
 def test_build_maze_rejects_unrecognized_perfect_values(
     value: str,
 ) -> None:
@@ -200,6 +200,14 @@ def test_build_maze_rejects_unrecognized_perfect_values(
     config = {**VALID_CONFIG, "PERFECT": value}
 
     with pytest.raises(DataValidationError, match="boolean value"):
+        build_maze(config)
+
+
+def test_build_maze_rejects_empty_perfect_value_as_required() -> None:
+    """Test that an empty PERFECT value is treated as missing/required."""
+    config = {**VALID_CONFIG, "PERFECT": ""}
+
+    with pytest.raises(DataValidationError, match="Perfect is required"):
         build_maze(config)
 
 
