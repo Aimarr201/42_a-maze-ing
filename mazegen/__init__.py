@@ -7,7 +7,7 @@ modules directly.
 
 from .errors import DataValidationError, GenerationError, MazeError
 from .exporter import export_maze
-from .generator import Step, generate, generate_steps
+from .generator import MazeGenerator, Step, generate, generate_steps
 from .maze import Coord, Maze
 from .pattern import apply_pattern_42
 from .solver import path_to_cells, solve_maze
@@ -18,6 +18,7 @@ __all__ = [
     "Coord",
     "DataValidationError",
     "GenerationError",
+    "MazeGenerator",
     "Maze",
     "MazeError",
     "Step",
